@@ -178,7 +178,7 @@ const sendVol=throttle(v=>write('volume',u8(v)),100);
 const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
 
 /* ---- incoming ---- */
-function apply(k,dv){
+function apply(k,dv,quiet){
   switch(k){
     case 'freq':S.freq=dv.getUint32(0,true);break;
     case 'volume':S.vol=clamp(dv.getUint8(0),0,100);break;
@@ -194,7 +194,13 @@ function apply(k,dv){
     case 'rds':el.rds.textContent=new TextDecoder().decode(dv)||'-';return;
   }
   if(k==='freq'||k==='step'||k==='mode')mem[S.band]=Object.assign(mem[S.band]||{},{[k]:S[k]});
-  render();
+  if(!quiet)render();
+}
+/* notifies for one change arrive as a burst: batch them and apply band first, so order from firmware doesn't matter */
+const pend={};let pt=null;
+function queue(k,dv){
+  pend[k]=dv;if(pt)return;
+  pt=setTimeout(()=>{pt=null;Object.keys(pend).sort((a,b)=>(b==='band')-(a==='band')).forEach(k=>{apply(k,pend[k],true);delete pend[k]});render()},30);
 }
 
 /* ---- render ---- */
@@ -287,7 +293,7 @@ async function open(){
     for(const k of Object.keys(CH)){
       try{
         const c=await svc.getCharacteristic(uuid(CH[k]));
-        c.addEventListener('characteristicvaluechanged',e=>apply(k,e.target.value));
+        c.addEventListener('characteristicvaluechanged',e=>queue(k,e.target.value));
         await c.startNotifications();chars[k]=c;
       }catch(e){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k)}
     }

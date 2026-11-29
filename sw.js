@@ -1,6 +1,12 @@
-const VERSION = 'v1'; // bump on every release so clients refresh
-const CACHE = 'pocket-radio-' + VERSION;
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const VERSION = "v2"; // bump on every release so clients refresh
+const CACHE = "pocket-radio-" + VERSION;
+const SHELL = [
+  "./",
+  "index.html",
+  "manifest.webmanifest",
+  "icon-192.png",
+  "icon-512.png",
+];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
