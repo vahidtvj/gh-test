@@ -4,54 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pocket Radio</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#12302e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{
-  --body:#d6d9cf; --panel:#12302e; --digit:#c9f2de; --dim:#6f9a8c;
-  --ink:#1d2421; --accent:#2a4fd6; --needle:#c0392b; --line:#aeb3a6;
-  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-}
+:root{--body:#d6d9cf;--panel:#12302e;--digit:#c9f2de;--dim:#6f9a8c;--ink:#1d2421;--accent:#2a4fd6;--needle:#c0392b;--line:#aeb3a6;
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:var(--body);color:var(--ink);min-height:100vh;display:flex;justify-content:center}
 main{width:100%;max-width:440px;padding:16px;display:flex;flex-direction:column;gap:16px}
-header{display:flex;align-items:center;gap:10px}
+header{display:flex;align-items:center;gap:8px}
 h1{font-size:1.1rem;margin:0;flex:1;font-weight:650}
 .pill{font-size:.8rem;padding:3px 10px;border-radius:99px;border:1px solid var(--line)}
 .pill[data-s=connected]{background:#bfe3c9;border-color:#7fb58f}
 .pill[data-s=connecting]{background:#e8dfb0;border-color:#c4b66a}
 button,select{font:inherit;color:inherit}
-button{border:1px solid var(--ink);background:transparent;border-radius:6px;padding:8px 14px;cursor:pointer}
+button{border:1px solid var(--ink);background:transparent;border-radius:6px;padding:8px 12px;cursor:pointer}
 button:hover:not(:disabled){background:rgba(0,0,0,.07)}
-button.primary{background:var(--ink);color:var(--body)}
-button.primary:hover:not(:disabled){background:#2f3a35}
-button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.4;cursor:default}
+button.primary,button[aria-pressed=true]{background:var(--ink);color:var(--body)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .display{background:var(--panel);color:var(--digit);border-radius:10px;padding:18px 18px 14px;transition:opacity .2s}
 .display.off{opacity:.45}
-.row{display:flex;justify-content:space-between;align-items:baseline}
-.freq{font-size:3.6rem;font-variant-numeric:tabular-nums;font-weight:300;line-height:1;letter-spacing:-.02em}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#freq,#fin{font-size:3.4rem;font-variant-numeric:tabular-nums;font-weight:300;line-height:1;letter-spacing:-.02em;color:var(--digit)}
+#freq{border:0;padding:0;background:none;border-radius:0}
+#freq:hover{background:none}
+#fin{width:100%;background:#0a1f1e;border:2px solid var(--digit);border-radius:6px;padding:2px 6px}
 .unit{color:var(--dim);margin-left:6px;font-size:1.1rem}
-.band{color:var(--dim);font-size:1rem}
-.dial{position:relative;height:30px;margin:16px 0 12px;
-  background:
-    repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 10%) bottom/100% 14px no-repeat,
-    repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 2%) bottom/100% 7px no-repeat}
+.band{color:var(--dim);font-size:1rem;text-align:right}
+.band b{font-weight:500;border:1px solid var(--dim);border-radius:4px;padding:0 5px;margin-left:6px;font-size:.8rem}
+.dial{position:relative;height:30px;margin:16px 0 12px;background:
+repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 10%) bottom/100% 14px no-repeat,
+repeating-linear-gradient(90deg,var(--dim) 0 1px,transparent 1px 2%) bottom/100% 7px no-repeat}
 .needle{position:absolute;top:0;bottom:0;width:2px;background:var(--needle);left:0;transform:translateX(-1px)}
 .meta{display:flex;gap:16px;color:var(--dim);font-size:.85rem;font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .meta b{color:var(--digit);font-weight:500}
 .bar{flex:1;min-width:60px;height:6px;align-self:center;background:#0a1f1e;border-radius:3px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--digit)}
-.rds{margin-top:10px;min-height:1.4em;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:16px;min-width:0}
+.rds{margin-top:10px;min-height:1.4em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hint{margin-top:6px;border:0;padding:0;color:var(--digit);text-decoration:underline;font-size:.85rem}
+#hint:hover{background:none}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:14px;min-width:0}
 fieldset:disabled{opacity:.5}
 label{display:flex;flex-direction:column;gap:6px;font-size:.9rem}
 label .v{float:right;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
-.btns{display:flex;gap:8px}
-.btns button{flex:1}
-.seg button{border-radius:0;margin-left:-1px}
+.btns{display:flex;gap:8px}.btns button{flex:1}
+.seg button{border-radius:0;margin-left:-1px;padding:8px 4px}
 .seg button:first-child{border-radius:6px 0 0 6px;margin-left:0}
 .seg button:last-child{border-radius:0 6px 6px 0}
-.seg button[aria-pressed=true]{background:var(--ink);color:var(--body)}
-#pwr[aria-pressed=true]{background:var(--ink);color:var(--body)}
+.sub{font-size:.8rem;color:#55604f;margin:0 0 6px}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.grid button{padding:6px 2px;display:flex;flex-direction:column;align-items:center;font-size:.9rem}
+.grid small{font-size:.65rem;opacity:.7}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:600}
+.fld{display:grid;grid-template-columns:96px 1fr 36px;gap:8px;align-items:center;margin-top:10px;font-size:.9rem}
+.fld label{flex-direction:row}
+.fld output{text-align:right}
 footer{font-size:.85rem;display:flex;flex-direction:column;gap:6px}
 footer label{flex-direction:row;align-items:center;gap:8px}
 #note{color:#8a2a1a;min-height:1.2em}
@@ -59,254 +71,297 @@ footer label{flex-direction:row;align-items:center;gap:8px}
 </head>
 <body>
 <main>
-  <header>
-    <h1>Pocket Radio</h1>
-    <span class="pill" id="conn" data-s="off">Disconnected</span>
-    <button class="primary" id="link">Connect</button>
-  </header>
+<header>
+  <h1>Pocket Radio</h1>
+  <span class="pill" id="conn" data-s="off">Disconnected</span>
+  <button class="primary" id="link">Connect</button>
+  <button id="demo">Demo</button>
+</header>
 
-  <section class="display off" id="disp" aria-label="Radio display">
-    <div class="row">
-      <div><span class="freq" id="freq">--.--</span><span class="unit" id="unit">MHz</span></div>
-      <div class="band" id="bandLbl">FM</div>
-    </div>
-    <div class="dial" aria-hidden="true"><div class="needle" id="needle"></div></div>
-    <div class="meta">
-      <span>Signal <b id="rssi">–</b></span>
-      <div class="bar"><i id="rssiBar"></i></div>
-      <span>SNR <b id="snr">–</b></span>
-      <span id="stereo">–</span>
-    </div>
-    <div class="rds" id="rds">–</div>
-  </section>
+<section class="display off" id="disp" aria-label="Radio display">
+  <div class="row">
+    <div><button id="freq" title="Tap to type a frequency">--.--</button><span class="unit" id="unit">MHz</span></div>
+    <div class="band"><span id="bandLbl"></span><b id="modeLbl"></b></div>
+  </div>
+  <div class="dial" aria-hidden="true"><div class="needle" id="needle"></div></div>
+  <div class="meta">
+    <span>Signal <b id="rssi">-</b></span><div class="bar"><i id="rssiBar"></i></div>
+    <span>SNR <b id="snr">-</b></span><span id="stereo"></span>
+  </div>
+  <div class="rds" id="rds">-</div>
+  <button id="hint" hidden></button>
+</section>
 
-  <fieldset id="ctl" disabled>
-    <label>
-      <span>Tune <span class="v" id="tuneV"></span></span>
-      <input type="range" id="tune" min="8750" max="10800" step="10" value="10110">
-    </label>
-    <div class="btns">
-      <button id="dn" aria-label="Tune down">− Down</button>
-      <button id="up" aria-label="Tune up">Up +</button>
-    </div>
-    <div class="btns seg" id="bands" role="group" aria-label="Band"></div>
-    <label>
-      <span>Volume <span class="v" id="volV"></span></span>
-      <input type="range" id="vol" min="0" max="63" step="1" value="0">
-    </label>
-    <button id="pwr" aria-pressed="false">Power</button>
-  </fieldset>
+<fieldset id="ctl" disabled>
+  <label><span>Tune <span class="v" id="tuneV"></span></span>
+    <input type="range" id="tune" min="64000" max="108000" step="100" value="98800"></label>
+  <div class="btns">
+    <button id="sd">Seek down</button><button id="dn" aria-label="Step down">−</button>
+    <button id="up" aria-label="Step up">+</button><button id="su">Seek up</button>
+  </div>
+  <div><p class="sub">Step</p><div class="btns seg" id="steps" role="group" aria-label="Step"></div></div>
+  <div>
+    <div class="btns seg" id="tabs" role="group" aria-label="Band group">
+      <button data-g="bc">Broadcast</button><button data-g="ham">Ham and CB</button></div>
+    <div class="grid" id="bands" style="margin-top:8px"></div>
+  </div>
+  <div><p class="sub">Mode</p><div class="btns seg" id="modes" role="group" aria-label="Mode"></div></div>
+  <label><span>Volume <span class="v" id="volV"></span></span>
+    <input type="range" id="vol" min="0" max="100" step="1" value="0"></label>
+  <div class="btns"><button id="mute" aria-pressed="false">Mute</button><button id="pwr" aria-pressed="false">Power</button></div>
+  <details><summary>Receiver settings</summary>
+    <div class="fld"><label for="bw">Bandwidth</label><select id="bw"></select><span></span></div>
+    <div class="fld"><label for="agc">Auto gain</label><input type="checkbox" id="agc"><span></span></div>
+    <div class="fld"><label for="att">Attenuation</label><input type="range" id="att" min="0" max="37"><output id="attV"></output></div>
+    <div class="fld"><label for="sm">Soft mute</label><input type="range" id="sm" min="0" max="32"><output id="smV"></output></div>
+  </details>
+</fieldset>
 
-  <footer>
-    <label><input type="checkbox" id="auto" checked> Reconnect automatically</label>
-    <div id="note" role="status"></div>
-  </footer>
+<footer>
+  <label><input type="checkbox" id="auto" checked> Reconnect automatically</label>
+  <div id="note" role="status"></div>
+</footer>
 </main>
 
 <script>
 'use strict';
-/* ---- Config: edit band limits here (frequency unit = 10 kHz) ---- */
-const BANDS = [
-  {name:'FM', min:8750, max:10800, step:10, def:10110, fmt:v=>(v/100).toFixed(2), unit:'MHz'},
-  {name:'AM', min:52,   max:171,   step:1,  def:100,   fmt:v=>String(v*10),        unit:'kHz'},
-  {name:'SW', min:230,  max:2610,  step:5,  def:600,   fmt:v=>(v/100).toFixed(2), unit:'MHz'},
-];
-const VOL_MAX = 63;
-const uuid = n => `7a4f${n.toString(16).padStart(4,'0')}-2ef3-4f35-9c2d-67f0eb13ab01`;
-const SVC = uuid(1);
-const CH = {freq:uuid(2), volume:uuid(3), band:uuid(4), power:uuid(5), status:uuid(6), rds:uuid(7)};
+/* ---- GATT contract (kHz everywhere, volume 0-100) ---- */
+const uuid=n=>`7a4f${n.toString(16).padStart(4,'0')}-2ef3-4f35-9c2d-67f0eb13ab01`;
+const SVC=uuid(1);
+const CH={freq:2,volume:3,band:4,power:5,status:6,rds:7,mode:8,step:9,mute:10,seek:11,rx:12,caps:13};
+const REQUIRED=['freq','volume','band','power','status','rds']; // others optional: UI degrades if missing
+const BWS=['6','4','3','2','1','1.8','2.5'];
+const MODES=['FM','AM','LSB','USB'];
+const STEPS={fm:[50,100,200],am:[1,5,9,10]};
 
-/* ---- State ---- */
-const s = {freq:10110, volume:0, band:0, power:0};
-const chars = {};
-let dev = null, userDrop = false, dragging = {tune:false, vol:false}, shownBand = -1;
+/* name, min, max, default mode, default step, group. Index = band characteristic value. */
+const B=[];
+const add=(n,a,b,m,s,g)=>B.push({n,a,b,m,s,g,l:g==='ham'&&n!=='CB'?'Ham '+n:n});
+add('VHF',64000,108000,0,100,'bc');add('ALL',150,30000,1,5,'bc');
+add('MW1',150,1800,1,9,'bc');add('MW2',495,1701,1,9,'bc');add('MW3',1700,3500,1,5,'bc');
+[['90M',3000,3500],['75M',3500,4000],['60M',4000,5100],['49M',5000,7000],['41M',7000,9000],['31M',9000,11000],['25M',11000,13000],
+ ['22M',13500,13900],['19M',15100,15900],['16M',17400,18100],['15M',18900,19100],['13M',21500,21900],['11M',25600,26100]].forEach(x=>add(x[0],x[1],x[2],1,5,'bc'));
+[['160M',1800,2000,2],['80M',3500,4000,2],['40M',7000,7300,2],['30M',10000,10200,2],['20M',14000,14400,3],
+ ['17M',18000,18200,3],['15M',21000,21500,3],['12M',24800,25000,3],['10M',28000,29700,3]].forEach(x=>add(x[0],x[1],x[2],x[3],1,'ham'));
+add('CB',25000,28000,1,10,'ham');
+const NOAUTO=[0,1,2,4];
 
-const $ = id => document.getElementById(id);
-const el = {
-  conn:$('conn'), link:$('link'), disp:$('disp'), freq:$('freq'), unit:$('unit'), bandLbl:$('bandLbl'),
-  needle:$('needle'), rssi:$('rssi'), rssiBar:$('rssiBar'), snr:$('snr'), stereo:$('stereo'), rds:$('rds'),
-  ctl:$('ctl'), tune:$('tune'), tuneV:$('tuneV'), dn:$('dn'), up:$('up'), bands:$('bands'),
-  vol:$('vol'), volV:$('volV'), pwr:$('pwr'), auto:$('auto'), note:$('note'),
-};
-const band = () => BANDS[s.band] || BANDS[0];
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const note = m => { el.note.textContent = m || ''; };
+const S={freq:98800,vol:0,band:0,power:0,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,ssb:0,rssi:0,snr:0,stereo:0};
+const mem={};
+const modeOf=(i,ssb)=>i===0?0:(ssb?B[i].m:1);
+const defFreq=i=>i===0?98800:B[i].a+Math.round((B[i].b-B[i].a)/2/B[i].s)*B[i].s;
+const bandFor=f=>f>=64000?0:(B.findIndex((x,i)=>!NOAUTO.includes(i)&&f>=x.a&&f<=x.b)+1||2)-1;
+const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+const $=id=>document.getElementById(id);
+const el=Object.fromEntries(['conn','link','demo','disp','freq','unit','bandLbl','modeLbl','needle','rssi','rssiBar','snr','stereo','rds','hint','ctl','tune','tuneV',
+  'sd','dn','up','su','steps','tabs','bands','modes','vol','volV','mute','pwr','bw','agc','att','attV','sm','smV','auto','note'].map(k=>[k,$(k)]));
+const note=m=>{el.note.textContent=m||''};
+let tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
+const chars={};
 
-/* ---- BLE write queue (GATT allows one op at a time) ---- */
-let q = Promise.resolve();
-function write(key, bytes){
-  const c = chars[key];
-  if(!c) return;
-  q = q.then(() => c.writeValueWithResponse ? c.writeValueWithResponse(bytes) : c.writeValue(bytes))
-       .then(() => note(''))
-       .catch(e => note(`${key} write failed: ${e.message}`));
+/* ---- encoders ---- */
+const u8=v=>new Uint8Array([v&255]);
+const u16=v=>new Uint8Array([v&255,(v>>8)&255]);
+const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]);
+
+/* ---- write path ---- */
+let q=Promise.resolve();
+function write(k,bytes){
+  if(demoTimer){demoWrite(k,bytes);return}
+  const c=chars[k];if(!c)return;
+  q=q.then(()=>c.writeValueWithResponse?c.writeValueWithResponse(bytes):c.writeValue(bytes)).then(()=>note('')).catch(e=>note(k+' write failed: '+e.message));
 }
-const u8 = v => new Uint8Array([v & 255]);
-const u16 = v => new Uint8Array([v & 255, (v >> 8) & 255]);
+function throttle(fn,ms){let last=0,pend=null,t=null;return v=>{pend=v;const w=ms-(Date.now()-last);
+  if(w<=0){last=Date.now();fn(pend);pend=null}else if(!t){t=setTimeout(()=>{t=null;last=Date.now();if(pend!==null){fn(pend);pend=null}},w)}}}
+const sendFreq=throttle(v=>write('freq',u32(v)),120);
+const sendVol=throttle(v=>write('volume',u8(v)),100);
+const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
 
-function throttle(fn, ms){
-  let last = 0, pending = null, timer = null;
-  return v => {
-    pending = v;
-    const wait = ms - (Date.now() - last);
-    if(wait <= 0){ last = Date.now(); fn(pending); pending = null; }
-    else if(!timer){
-      timer = setTimeout(() => {
-        timer = null; last = Date.now();
-        if(pending !== null){ fn(pending); pending = null; }
-      }, wait);
-    }
-  };
+/* ---- incoming ---- */
+function apply(k,dv){
+  switch(k){
+    case 'freq':S.freq=dv.getUint32(0,true);break;
+    case 'volume':S.vol=clamp(dv.getUint8(0),0,100);break;
+    case 'band':S.band=clamp(dv.getUint8(0),0,B.length-1);break;
+    case 'power':S.power=dv.getUint8(0)?1:0;break;
+    case 'mode':S.mode=dv.getUint8(0);break;
+    case 'step':S.step=dv.getUint16(0,true);break;
+    case 'mute':S.mute=dv.getUint8(0)?1:0;break;
+    case 'seek':S.seek=dv.getInt8(0);break;
+    case 'rx':S.bw=dv.getUint8(0);S.agc=dv.getUint8(1);S.att=dv.getUint8(2);S.sm=dv.getUint8(3);break;
+    case 'caps':S.ssb=dv.getUint8(0)&1;break;
+    case 'status':S.rssi=dv.getUint8(0);S.snr=dv.getUint8(1);S.stereo=dv.getUint8(2);paintSignal();return;
+    case 'rds':el.rds.textContent=new TextDecoder().decode(dv)||'-';return;
+  }
+  if(k==='freq'||k==='step'||k==='mode')mem[S.band]=Object.assign(mem[S.band]||{},{[k]:S[k]});
+  render();
 }
-const sendFreq = throttle(v => write('freq', u16(v)), 120);
-const sendVol  = throttle(v => write('volume', u8(v)), 100);
 
-/* ---- Render ---- */
+/* ---- render ---- */
+const fmtF=()=>S.band===0?(S.freq/1000).toFixed(2):S.freq.toLocaleString('en-US');
+function paintFreq(){el.freq.textContent=fmtF();el.tuneV.textContent=fmtF()+' '+el.unit.textContent}
+function paintSignal(){
+  el.rssi.textContent=S.rssi+' dBµV';el.rssiBar.style.width=clamp(S.rssi/64,0,1)*100+'%';el.snr.textContent=S.snr+' dB';
+  el.stereo.textContent=S.band===0?(S.stereo?'Stereo':'Mono'):'';
+}
+function btn(t,pressed,fn,dis,sub){
+  const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',!!pressed);b.disabled=!!dis;b.onclick=fn;
+  if(sub){const s=document.createElement('small');s.textContent=sub;b.append(s)}return b;
+}
 function render(){
-  const b = band();
-  if(shownBand !== s.band){
-    shownBand = s.band;
-    el.tune.min = b.min; el.tune.max = b.max; el.tune.step = b.step;
-    el.unit.textContent = b.unit; el.bandLbl.textContent = b.name;
-    [...el.bands.children].forEach((btn, i) => btn.setAttribute('aria-pressed', i === s.band));
-  }
-  el.freq.textContent = b.fmt(s.freq);
-  el.tuneV.textContent = `${b.fmt(s.freq)} ${b.unit}`;
-  el.needle.style.left = `${clamp((s.freq - b.min) / (b.max - b.min), 0, 1) * 100}%`;
-  if(!dragging.tune) el.tune.value = s.freq;
-  if(!dragging.vol) el.vol.value = s.volume;
-  el.volV.textContent = s.volume;
-  el.pwr.setAttribute('aria-pressed', !!s.power);
-  el.pwr.textContent = s.power ? 'Power: on' : 'Power: off';
-  el.disp.classList.toggle('off', !s.power || el.conn.dataset.s !== 'connected');
+  const x=B[S.band]||B[0],fm=S.band===0;
+  el.unit.textContent=fm?'MHz':'kHz';el.bandLbl.textContent=x.l;el.modeLbl.textContent=MODES[S.mode]||'';
+  el.tune.min=x.a;el.tune.max=x.b;el.tune.step=S.step;
+  if(!dragging.tune)el.tune.value=S.freq;
+  paintFreq();paintSignal();
+  el.needle.style.left=clamp((S.freq-x.a)/(x.b-x.a),0,1)*100+'%';
+  const nb=bandFor(S.freq);
+  if(S.seek){el.hint.hidden=false;el.hint.textContent='Seeking, press seek to stop';el.hint.onclick=null}
+  else if(S.band===1&&nb!==1){el.hint.hidden=false;el.hint.textContent='In '+B[nb].l+', switch band';el.hint.onclick=()=>setBand(nb,true)}
+  else el.hint.hidden=true;
+  el.sd.textContent=S.seek?'Stop':'Seek down';el.su.textContent=S.seek?'Stop':'Seek up';
+  el.steps.replaceChildren(...STEPS[fm?'fm':'am'].map(v=>btn(v+' kHz',v===S.step,()=>{S.step=v;write('step',u16(v));render()})));
+  el.tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===tab));
+  el.bands.replaceChildren(...B.map((b,i)=>[b,i]).filter(([b])=>b.g===tab).map(([b,i])=>
+    btn(b.l,i===S.band,()=>setBand(i,true),false,i===0?'64-108 MHz':b.a+'-'+b.b)));
+  el.modes.replaceChildren(...MODES.map((m,i)=>btn(m,i===S.mode,()=>{S.mode=i;write('mode',u8(i));render()},
+    i===0?!fm:(fm||(i>1&&!S.ssb)))));
+  if(!dragging.vol)el.vol.value=S.vol;
+  el.volV.textContent=S.vol;
+  el.mute.setAttribute('aria-pressed',!!S.mute);el.mute.textContent=S.mute?'Unmute':'Mute';
+  el.pwr.setAttribute('aria-pressed',!!S.power);el.pwr.textContent=S.power?'Power: on':'Power: off';
+  if(!el.bw.options.length)BWS.forEach((v,i)=>el.bw.add(new Option(v+' kHz',i)));
+  el.bw.value=S.bw;el.bw.disabled=fm;el.agc.checked=!!S.agc;el.att.value=S.att;el.att.disabled=!!S.agc;el.attV.textContent=S.att;
+  el.sm.value=S.sm;el.smV.textContent=S.sm;
+  el.disp.classList.toggle('off',!S.power||el.conn.dataset.s!=='connected');
 }
-function renderStatus(st){
-  el.rssi.textContent = `${st.rssi} dBµV`;
-  el.rssiBar.style.width = `${clamp(st.rssi / 64, 0, 1) * 100}%`;
-  el.snr.textContent = `${st.snr} dB`;
-  el.stereo.textContent = s.band === 0 ? (st.stereo ? 'Stereo' : 'Mono') : '';
-}
-function setConn(state){
-  el.conn.dataset.s = state;
-  el.conn.textContent = {off:'Disconnected', connecting:'Connecting…', connected:'Connected'}[state];
-  el.link.textContent = state === 'connected' ? 'Disconnect' : 'Connect';
-  el.link.disabled = state === 'connecting';
-  el.ctl.disabled = state !== 'connected';
-  render();
-}
-
-/* ---- Incoming values ---- */
-function apply(key, dv){
-  switch(key){
-    case 'freq':   s.freq = dv.getUint16(0, true); break;
-    case 'volume': s.volume = dv.getUint8(0); break;
-    case 'band':   s.band = clamp(dv.getUint8(0), 0, BANDS.length - 1); break;
-    case 'power':  s.power = dv.getUint8(0) ? 1 : 0; break;
-    case 'status': renderStatus({rssi:dv.getUint8(0), snr:dv.getUint8(1), stereo:dv.getUint8(2)}); return;
-    case 'rds':    el.rds.textContent = new TextDecoder().decode(dv) || '–'; return;
-  }
-  render();
+function setConn(s,label){
+  el.conn.dataset.s=s;el.conn.textContent=label||{off:'Disconnected',connecting:'Connecting...',connected:'Connected'}[s];
+  el.link.textContent=s==='connected'?'Disconnect':'Connect';el.link.disabled=s==='connecting';
+  el.demo.disabled=s==='connecting';el.ctl.disabled=s!=='connected';render();
 }
 
-/* ---- Connection ---- */
-async function pick(){
-  dev = await navigator.bluetooth.requestDevice({
-    filters:[{namePrefix:'POCKETRADIO'}, {services:[SVC]}],
-    optionalServices:[SVC],
-  });
-  dev.addEventListener('gattserverdisconnected', onDrop);
-  await open();
+/* ---- actions ---- */
+function setBand(i,keep){
+  const old=S.band,m=mem[i]||{freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)};
+  let f=m.freq;
+  if(keep&&(old===1||i===1)&&old!==0&&i!==0&&S.freq>=B[i].a&&S.freq<=B[i].b)f=S.freq;
+  Object.assign(S,{band:i,freq:f,step:m.step,mode:m.mode,seek:0});
+  write('band',u8(i));if(f!==m.freq)write('freq',u32(f));
+  render();
 }
+function tuneTo(f,sw){
+  if(sw&&(f<B[S.band].a||f>B[S.band].b)){
+    const nb=bandFor(f),m=mem[nb]||{step:B[nb].s,mode:modeOf(nb,S.ssb)};
+    Object.assign(S,{band:nb,step:m.step,mode:m.mode,seek:0});write('band',u8(nb));
+  }
+  const x=B[S.band];S.freq=clamp(Math.round(f),x.a,x.b);render();sendFreq(S.freq);
+}
+const nudge=n=>tuneTo(S.freq+n*S.step,false);
+el.dn.onclick=()=>nudge(-1);el.up.onclick=()=>nudge(1);
+el.sd.onclick=()=>write('seek',u8(S.seek?0:-1));el.su.onclick=()=>write('seek',u8(S.seek?0:1));
+el.tune.oninput=()=>tuneTo(+el.tune.value,false);
+for(const e of ['pointerdown','keydown'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=true});
+for(const e of ['pointerup','pointercancel','blur'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=false;render()});
+el.vol.oninput=()=>{S.vol=+el.vol.value;el.volV.textContent=S.vol;sendVol(S.vol)};
+el.mute.onclick=()=>{S.mute^=1;write('mute',u8(S.mute));render()};
+el.pwr.onclick=()=>{S.power^=1;write('power',u8(S.power));render()};
+el.bw.onchange=()=>{S.bw=+el.bw.value;sendRx()};
+el.agc.onchange=()=>{S.agc=el.agc.checked?1:0;sendRx();render()};
+el.att.oninput=()=>{S.att=+el.att.value;el.attV.textContent=S.att;sendRx()};
+el.sm.oninput=()=>{S.sm=+el.sm.value;el.smV.textContent=S.sm;sendRx()};
+el.tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.g;render()});
+el.freq.onclick=()=>{
+  const i=document.createElement('input');i.id='fin';i.inputMode='decimal';i.placeholder=S.band===0?'MHz':'kHz';
+  el.freq.replaceWith(i);i.focus();
+  const done=ok=>{const v=parseFloat(i.value);if(!i.isConnected)return;i.replaceWith(el.freq);
+    if(ok&&v)tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true)};
+  i.onkeydown=e=>{if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};i.onblur=()=>done(false);
+};
+
+/* ---- BLE connection ---- */
 async function open(){
   setConn('connecting');
   try{
-    const server = await dev.gatt.connect();
-    const svc = await server.getPrimaryService(SVC);
+    const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC),missing=[];
     for(const k of Object.keys(CH)){
-      chars[k] = await svc.getCharacteristic(CH[k]);
-      chars[k].addEventListener('characteristicvaluechanged', e => apply(k, e.target.value));
-      await chars[k].startNotifications();
+      try{
+        const c=await svc.getCharacteristic(uuid(CH[k]));
+        c.addEventListener('characteristicvaluechanged',e=>apply(k,e.target.value));
+        await c.startNotifications();chars[k]=c;
+      }catch(e){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k)}
     }
-    for(const k of ['freq','volume','band','power']) apply(k, await chars[k].readValue());
-    setConn('connected');
-    note('');
-  }catch(e){
-    setConn('off');
-    try{ dev.gatt.disconnect(); }catch(_){}
-    throw e;
-  }
+    for(const k of Object.keys(chars))if(k!=='status'&&k!=='rds')apply(k,await chars[k].readValue());
+    setConn('connected');note(missing.length?'Firmware lacks: '+missing.join(', '):'');
+  }catch(e){setConn('off');try{dev.gatt.disconnect()}catch(_){}throw e}
 }
 function onDrop(){
-  setConn('off');
-  if(userDrop){ userDrop = false; return; }
-  note('Connection lost.');
-  if(el.auto.checked) retry(0);
+  setConn('off');if(userDrop){userDrop=false;return}
+  note('Connection lost.');if(el.auto.checked)retry(0);
 }
 function retry(n){
-  setTimeout(async () => {
-    if(!el.auto.checked || !dev || dev.gatt.connected) return;
-    try{ await open(); }
-    catch(e){ note(`Reconnecting… (${e.message})`); retry(n + 1); }
-  }, Math.min(1000 * 2 ** n, 15000));
+  setTimeout(async()=>{
+    if(!el.auto.checked||!dev||dev.gatt.connected)return;
+    try{await open()}catch(e){note('Reconnecting... ('+e.message+')');retry(n+1)}
+  },Math.min(1000*2**n,15000));
 }
-
-/* ---- Controls ---- */
-el.link.onclick = async () => {
-  if(dev && dev.gatt.connected){ userDrop = true; dev.gatt.disconnect(); return; }
-  try{ await pick(); }
-  catch(e){ if(e.name !== 'NotFoundError') note(e.message); }
+el.link.onclick=async()=>{
+  if(demoTimer){stopDemo();return}
+  if(dev&&dev.gatt.connected){userDrop=true;dev.gatt.disconnect();return}
+  try{
+    dev=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'POCKETRADIO'},{services:[SVC]}],optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',onDrop);await open();
+  }catch(e){if(e.name!=='NotFoundError')note(e.message)}
 };
+if(!navigator.bluetooth){el.link.disabled=true;note('Web Bluetooth is not available. Use Chrome or Edge on Android or desktop (not iOS). Demo still works.')}
+else if(!window.isSecureContext){el.link.disabled=true;note('Web Bluetooth needs HTTPS or localhost.')}
 
-BANDS.forEach((b, i) => {
-  const btn = document.createElement('button');
-  btn.textContent = b.name;
-  btn.setAttribute('aria-pressed', i === 0);
-  btn.onclick = () => {
-    if(i === s.band) return;
-    s.band = i;
-    write('band', u8(i));
-    const nb = BANDS[i];
-    if(s.freq < nb.min || s.freq > nb.max){ s.freq = nb.def; write('freq', u16(s.freq)); }
-    render();
-  };
-  el.bands.appendChild(btn);
-});
-
-function tuneTo(v){
-  const b = band();
-  s.freq = clamp(Math.round(v), b.min, b.max);
-  render();
-  sendFreq(s.freq);
+/* ---- demo device: behaves like the firmware spec (use it to sanity-check the contract) ---- */
+let D=null;
+const dvOf=(n,f)=>{const d=new DataView(new ArrayBuffer(n));f(d);return d};
+const sig=f=>{const h=Math.abs(Math.sin(f*12.9898)*43758.5453)%1;return h<.07?{r:Math.round(35+h*500),s:Math.round(15+h*250),st:1}:{r:Math.round(2+h*10),s:Math.round(h*5),st:0}};
+const ENC={
+  freq:()=>dvOf(4,d=>d.setUint32(0,D.freq,true)),volume:()=>dvOf(1,d=>d.setUint8(0,D.vol)),band:()=>dvOf(1,d=>d.setUint8(0,D.band)),
+  power:()=>dvOf(1,d=>d.setUint8(0,D.power)),mode:()=>dvOf(1,d=>d.setUint8(0,D.mode)),step:()=>dvOf(2,d=>d.setUint16(0,D.step,true)),
+  mute:()=>dvOf(1,d=>d.setUint8(0,D.mute)),seek:()=>dvOf(1,d=>d.setInt8(0,D.seek)),
+  rx:()=>dvOf(4,d=>{d.setUint8(0,D.bw);d.setUint8(1,D.agc);d.setUint8(2,D.att);d.setUint8(3,D.sm)}),caps:()=>dvOf(1,d=>d.setUint8(0,0)),
+  status:()=>{const s=sig(D.freq),j=Math.round(Math.random()*3);return dvOf(3,d=>{d.setUint8(0,s.r+j);d.setUint8(1,s.s);d.setUint8(2,D.band===0&&s.st?1:0)})},
+  rds:()=>new DataView(new TextEncoder().encode(D.band===0&&sig(D.freq).st?'FM '+Math.round(D.freq/100):'').buffer)
+};
+const push=(...ks)=>ks.forEach(k=>apply(k,ENC[k]()));
+const snap=(f,i,st)=>clamp(B[i].a+Math.round((f-B[i].a)/st)*st,B[i].a,B[i].b);
+function demoWrite(k,b){
+  const v=b[0]|(b[1]||0)<<8|(b[2]||0)<<16|(b[3]||0)<<24>>>0;
+  setTimeout(()=>{
+    if(['freq','band','mode'].includes(k))D.seek=0;
+    if(k==='freq'){D.freq=snap(v,D.band,D.step);push('freq','seek')}
+    else if(k==='volume'){D.vol=clamp(v&255,0,100);push('volume')}
+    else if(k==='band'&&v<B.length){mem2[D.band]={freq:D.freq,step:D.step,mode:D.mode};
+      const m=mem2[v]||{freq:defFreq(v),step:B[v].s,mode:modeOf(v,0)};Object.assign(D,{band:v,freq:m.freq,step:m.step,mode:m.mode});push('band','freq','mode','step','seek')}
+    else if(k==='power'){D.power=v&1;push('power')}
+    else if(k==='mode'){const ok=v===0?D.band===0:(D.band!==0&&v===1);if(ok){D.mode=v;push('mode')}else push('mode')}
+    else if(k==='step'){if(STEPS[D.band===0?'fm':'am'].includes(v)){D.step=v;D.freq=snap(D.freq,D.band,v);push('step','freq')}else push('step')}
+    else if(k==='mute'){D.mute=v&1;push('mute')}
+    else if(k==='seek'){D.seek=b[0]===255?-1:b[0]===1?1:0;D.moved=0;push('seek')}
+    else if(k==='rx'){D.bw=clamp(b[0],0,6);D.agc=b[1]&1;D.att=clamp(b[2],0,37);D.sm=clamp(b[3],0,32);push('rx')}
+  },60);
 }
-el.tune.oninput = () => tuneTo(+el.tune.value);
-for(const ev of ['pointerdown','keydown']) el.tune.addEventListener(ev, () => { dragging.tune = true; });
-for(const ev of ['pointerup','pointercancel','blur']) el.tune.addEventListener(ev, () => { dragging.tune = false; render(); });
-el.dn.onclick = () => tuneTo(s.freq - band().step);
-el.up.onclick = () => tuneTo(s.freq + band().step);
-
-el.vol.oninput = () => {
-  s.volume = clamp(+el.vol.value, 0, VOL_MAX);
-  render();
-  sendVol(s.volume);
-};
-for(const ev of ['pointerdown','keydown']) el.vol.addEventListener(ev, () => { dragging.vol = true; });
-for(const ev of ['pointerup','pointercancel','blur']) el.vol.addEventListener(ev, () => { dragging.vol = false; render(); });
-
-el.pwr.onclick = () => {
-  s.power = s.power ? 0 : 1;
-  write('power', u8(s.power));
-  render();
-};
-
-/* ---- Environment checks ---- */
-if(!navigator.bluetooth){
-  el.link.disabled = true;
-  note('Web Bluetooth is not available. Use Chrome or Edge on Android or desktop (not iOS).');
-}else if(!window.isSecureContext){
-  el.link.disabled = true;
-  note('Web Bluetooth needs HTTPS or localhost. Serve this page over HTTPS.');
+let mem2={};
+function startDemo(){
+  D={freq:98800,vol:40,band:0,power:1,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,moved:0};mem2={};
+  Object.keys(mem).forEach(k=>delete mem[k]);let tick=0;
+  demoTimer=setInterval(()=>{
+    if(D.seek){const x=B[D.band];for(let i=0;i<4&&D.seek;i++){D.freq+=D.seek*D.step;if(D.freq>x.b)D.freq=x.a;if(D.freq<x.a)D.freq=x.b;
+      D.freq=snap(D.freq,D.band,D.step);D.moved++;if(D.moved>3&&sig(D.freq).r>30)D.seek=0}
+      push('freq','seek')}
+    if(++tick%7===0)push('status','rds');
+  },150);
+  setConn('connected','Demo device');push('caps','freq','volume','band','power','mode','step','mute','seek','rx','status','rds');
 }
+function stopDemo(){clearInterval(demoTimer);demoTimer=null;setConn('off')}
+el.demo.onclick=()=>{if(demoTimer)stopDemo();else{if(dev&&dev.gatt.connected){userDrop=true;dev.gatt.disconnect()}startDemo()}};
 render();
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
 </script>
 </body>
 </html>
