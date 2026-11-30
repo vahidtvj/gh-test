@@ -64,6 +64,9 @@ summary{cursor:pointer;font-weight:600}
 .fld{display:grid;grid-template-columns:96px 1fr 36px;gap:8px;align-items:center;margin-top:10px;font-size:.9rem}
 .fld label{flex-direction:row}
 .fld output{text-align:right}
+#fform{display:flex;gap:6px;margin-top:10px}#fform[hidden]{display:none}
+#fform #fin{flex:1;min-width:0;font-size:1.5rem;letter-spacing:0}
+#note{word-break:break-all}
 footer{font-size:.85rem;display:flex;flex-direction:column;gap:6px}
 footer label{flex-direction:row;align-items:center;gap:8px}
 #note{color:#8a2a1a;min-height:1.2em}
@@ -77,12 +80,13 @@ footer label{flex-direction:row;align-items:center;gap:8px}
   <button class="primary" id="link">Connect</button>
   <button id="demo">Demo</button>
 </header>
-
+ 
 <section class="display off" id="disp" aria-label="Radio display">
   <div class="row">
     <div><button id="freq" title="Tap to type a frequency">--.--</button><span class="unit" id="unit">MHz</span></div>
     <div class="band"><span id="bandLbl"></span><b id="modeLbl"></b></div>
   </div>
+  <form id="fform" hidden><input id="fin" type="text" inputmode="decimal" enterkeyhint="go" autocomplete="off" aria-label="Frequency"><button class="primary">Go</button><button type="button" id="fx" aria-label="Cancel">×</button></form>
   <div class="dial" aria-hidden="true"><div class="needle" id="needle"></div></div>
   <div class="meta">
     <span>Signal <b id="rssi">-</b></span><div class="bar"><i id="rssiBar"></i></div>
@@ -91,7 +95,7 @@ footer label{flex-direction:row;align-items:center;gap:8px}
   <div class="rds" id="rds">-</div>
   <button id="hint" hidden></button>
 </section>
-
+ 
 <fieldset id="ctl" disabled>
   <label><span>Tune <span class="v" id="tuneV"></span></span>
     <input type="range" id="tune" min="64000" max="108000" step="100" value="98800"></label>
@@ -116,13 +120,13 @@ footer label{flex-direction:row;align-items:center;gap:8px}
     <div class="fld"><label for="sm">Soft mute</label><input type="range" id="sm" min="0" max="32"><output id="smV"></output></div>
   </details>
 </fieldset>
-
+ 
 <footer>
   <label><input type="checkbox" id="auto" checked> Reconnect automatically</label>
   <div id="note" role="status"></div>
 </footer>
 </main>
-
+ 
 <script>
 'use strict';
 /* ---- GATT contract (kHz everywhere, volume 0-100) ---- */
@@ -133,7 +137,7 @@ const REQUIRED=['freq','volume','band','power','status','rds']; // others option
 const BWS=['6','4','3','2','1','1.8','2.5'];
 const MODES=['FM','AM','LSB','USB'];
 const STEPS={fm:[50,100,200],am:[1,5,9,10]};
-
+ 
 /* name, min, max, default mode, default step, group. Index = band characteristic value. */
 const B=[];
 const add=(n,a,b,m,s,g)=>B.push({n,a,b,m,s,g,l:g==='ham'&&n!=='CB'?'Ham '+n:n});
@@ -145,7 +149,7 @@ add('MW1',150,1800,1,9,'bc');add('MW2',495,1701,1,9,'bc');add('MW3',1700,3500,1,
  ['17M',18000,18200,3],['15M',21000,21500,3],['12M',24800,25000,3],['10M',28000,29700,3]].forEach(x=>add(x[0],x[1],x[2],x[3],1,'ham'));
 add('CB',25000,28000,1,10,'ham');
 const NOAUTO=[0,1,2,4];
-
+ 
 const S={freq:98800,vol:0,band:0,power:0,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,ssb:0,rssi:0,snr:0,stereo:0};
 const mem={};
 const modeOf=(i,ssb)=>i===0?0:(ssb?B[i].m:1);
@@ -157,14 +161,14 @@ const el=Object.fromEntries(['conn','link','demo','disp','freq','unit','bandLbl'
   'sd','dn','up','su','steps','tabs','bands','modes','vol','volV','mute','pwr','bw','agc','att','attV','sm','smV','auto','note'].map(k=>[k,$(k)]));
 let nErr='',nInfo='';const showNote=()=>{el.note.textContent=[nInfo,nErr].filter(Boolean).join(' | ')};
 const note=m=>{nErr=m||'';showNote()};const inform=m=>{nInfo=m||'';showNote()};
-let lastKey='',tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
+let pollT=null,lastKey='',tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
 const chars={};
-
+ 
 /* ---- encoders ---- */
 const u8=v=>new Uint8Array([v&255]);
 const u16=v=>new Uint8Array([v&255,(v>>8)&255]);
 const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]);
-
+ 
 /* ---- write path ---- */
 let q=Promise.resolve();
 function write(k,bytes){
@@ -181,7 +185,7 @@ function sendLatest(k,bytes){ // only the newest value is sent while a write is 
 const sendFreq=v=>sendLatest('freq',u32(v));
 const sendVol=v=>sendLatest('volume',u8(v));
 const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
-
+ 
 /* ---- incoming ---- */
 function apply(k,dv,quiet){
   switch(k){
@@ -207,7 +211,7 @@ function queue(k,dv){
   pend[k]=dv;if(pt)return;
   pt=setTimeout(()=>{pt=null;Object.keys(pend).sort((a,b)=>(b==='band')-(a==='band')).forEach(k=>{apply(k,pend[k],true);delete pend[k]});render()},30);
 }
-
+ 
 /* ---- render ---- */
 const fmtF=()=>S.band===0?(S.freq/1000).toFixed(2):S.freq.toLocaleString('en-US');
 function paintFreq(){el.freq.textContent=fmtF();el.tuneV.textContent=fmtF()+' '+el.unit.textContent}
@@ -254,7 +258,7 @@ function setConn(s,label){
   el.link.textContent=s==='connected'?'Disconnect':'Connect';el.link.disabled=s==='connecting';
   el.demo.disabled=s==='connecting';el.ctl.disabled=s!=='connected';render();
 }
-
+ 
 /* ---- actions ---- */
 function setBand(i,keep){
   const old=S.band,m=Object.assign({freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)},mem[i]);latest.freq=null;
@@ -285,40 +289,40 @@ el.agc.onchange=()=>{S.agc=el.agc.checked?1:0;sendRx();render()};
 el.att.oninput=()=>{S.att=+el.att.value;el.attV.textContent=S.att;sendRx()};
 el.sm.oninput=()=>{S.sm=+el.sm.value;el.smV.textContent=S.sm;sendRx()};
 el.tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.g;render()});
-el.freq.onclick=()=>{
-  const w=document.createElement('span');w.style.cssText='display:flex;gap:6px';
-  const i=document.createElement('input');i.id='fin';i.type='text';i.inputMode='decimal';i.enterKeyHint='go';
-  i.placeholder=S.band===0?'MHz':'kHz';i.style.cssText='flex:1;min-width:0';
-  const g=document.createElement('button');g.textContent='Go';g.className='primary';
-  w.append(i,g);el.freq.replaceWith(w);i.focus();
-  const done=ok=>{
-    if(!w.isConnected)return;const v=parseFloat(i.value.replace(',','.'));w.replaceWith(el.freq);
-    if(ok&&v)tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true);
-  };
-  g.onpointerdown=e=>e.preventDefault();g.onclick=()=>done(true);
-  i.onkeydown=e=>{if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};i.onblur=()=>done(false);
+const ff=$('fform'),fin=$('fin');
+el.freq.onclick=()=>{ff.hidden=false;fin.value='';fin.placeholder=S.band===0?'MHz':'kHz';fin.focus()};
+$('fx').onclick=()=>{ff.hidden=true};
+ff.onsubmit=e=>{
+  e.preventDefault();const v=parseFloat(fin.value.replace(',','.'));
+  if(!v){note('Type a frequency, e.g. 98.8 or 6000');return}
+  ff.hidden=true;note('');tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true);
 };
-
+ 
 /* ---- BLE connection ---- */
 async function open(){
-  setConn('connecting');
+  setConn('connecting');clearInterval(pollT);for(const k in chars)delete chars[k];
   try{
     const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC),missing=[];
     const found=(await svc.getCharacteristics()).map(c=>c.uuid);console.log('GATT characteristics',found);
+    const poll=[],noNotify=[];
     for(const k of Object.keys(CH)){
-      if(!found.includes(uuid(CH[k]))){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k);continue}
-      try{
-        const c=await svc.getCharacteristic(uuid(CH[k]));
-        c.addEventListener('characteristicvaluechanged',e=>queue(k,e.target.value));
-        await c.startNotifications();chars[k]=c;
-      }catch(e){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k)}
+      if(!found.includes(uuid(CH[k]))){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);missing.push(k);continue}
+      const c=await svc.getCharacteristic(uuid(CH[k]));chars[k]=c;
+      if(!c.properties.notify)continue; // read-only (caps)
+      c.addEventListener('characteristicvaluechanged',e=>queue(k,e.target.value));
+      try{await c.startNotifications()}catch(e){poll.push(k);noNotify.push(k+' ('+e.name+': '+e.message+')');console.warn('notify failed',k,e)}
     }
     for(const k of Object.keys(chars))if(k!=='status'&&k!=='rds')apply(k,await chars[k].readValue());
-    setConn('connected');note('');inform(missing.length?'Firmware lacks: '+missing.join(', ')+' (found '+found.length+' of '+Object.keys(CH).length+' characteristics)':'');
+    // writes still work without notify; poll those values instead
+    if(poll.length)pollT=setInterval(()=>poll.forEach(k=>chars[k]&&chars[k].readValue().then(v=>apply(k,v)).catch(()=>{})),1000);
+    const known=Object.values(CH).map(uuid),extra=found.filter(u=>!known.includes(u));
+    setConn('connected');note('');
+    inform([missing.length?'Not found: '+missing.join(', ')+(extra.length?' (unrecognised UUIDs: '+extra.join(' ')+')':''):'',
+      noNotify.length?'Notify failed, polling: '+noNotify.join('; '):''].filter(Boolean).join(' | '));
   }catch(e){setConn('off');try{dev.gatt.disconnect()}catch(_){}throw e}
 }
 function onDrop(){
-  setConn('off');if(userDrop){userDrop=false;return}
+  clearInterval(pollT);setConn('off');if(userDrop){userDrop=false;return}
   note('Connection lost.');if(el.auto.checked)retry(0);
 }
 function retry(n){
@@ -337,7 +341,7 @@ el.link.onclick=async()=>{
 };
 if(!navigator.bluetooth){el.link.disabled=true;note('Web Bluetooth is not available. Use Chrome or Edge on Android or desktop (not iOS). Demo still works.')}
 else if(!window.isSecureContext){el.link.disabled=true;note('Web Bluetooth needs HTTPS or localhost.')}
-
+ 
 /* ---- demo device: behaves like the firmware spec (use it to sanity-check the contract) ---- */
 let D=null;
 const dvOf=(n,f)=>{const d=new DataView(new ArrayBuffer(n));f(d);return d};
@@ -387,3 +391,4 @@ if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.
 </script>
 </body>
 </html>
+ 
