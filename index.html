@@ -67,6 +67,7 @@ summary{cursor:pointer;font-weight:600}
 #fform{display:flex;gap:6px;margin-top:10px}#fform[hidden]{display:none}
 #fform #fin{flex:1;min-width:0;font-size:1.5rem;letter-spacing:0}
 #note{word-break:break-all}
+body.wait #bands,body.wait #modes,body.wait #steps{pointer-events:none;opacity:.55}
 footer{font-size:.85rem;display:flex;flex-direction:column;gap:6px}
 footer label{flex-direction:row;align-items:center;gap:8px}
 #note{color:#8a2a1a;min-height:1.2em}
@@ -80,7 +81,7 @@ footer label{flex-direction:row;align-items:center;gap:8px}
   <button class="primary" id="link">Connect</button>
   <button id="demo">Demo</button>
 </header>
- 
+
 <section class="display off" id="disp" aria-label="Radio display">
   <div class="row">
     <div><button id="freq" title="Tap to type a frequency">--.--</button><span class="unit" id="unit">MHz</span></div>
@@ -95,7 +96,7 @@ footer label{flex-direction:row;align-items:center;gap:8px}
   <div class="rds" id="rds">-</div>
   <button id="hint" hidden></button>
 </section>
- 
+
 <fieldset id="ctl" disabled>
   <label><span>Tune <span class="v" id="tuneV"></span></span>
     <input type="range" id="tune" min="64000" max="108000" step="100" value="98800"></label>
@@ -120,13 +121,13 @@ footer label{flex-direction:row;align-items:center;gap:8px}
     <div class="fld"><label for="sm">Soft mute</label><input type="range" id="sm" min="0" max="32"><output id="smV"></output></div>
   </details>
 </fieldset>
- 
+
 <footer>
   <label><input type="checkbox" id="auto" checked> Reconnect automatically</label>
   <div id="note" role="status"></div>
 </footer>
 </main>
- 
+
 <script>
 'use strict';
 /* ---- GATT contract (kHz everywhere, volume 0-100) ---- */
@@ -137,7 +138,7 @@ const REQUIRED=['freq','volume','band','power','status','rds']; // others option
 const BWS=['6','4','3','2','1','1.8','2.5'];
 const MODES=['FM','AM','LSB','USB'];
 const STEPS={fm:[50,100,200],am:[1,5,9,10]};
- 
+
 /* name, min, max, default mode, default step, group. Index = band characteristic value. */
 const B=[];
 const add=(n,a,b,m,s,g)=>B.push({n,a,b,m,s,g,l:g==='ham'&&n!=='CB'?'Ham '+n:n});
@@ -149,7 +150,7 @@ add('MW1',150,1800,1,9,'bc');add('MW2',495,1701,1,9,'bc');add('MW3',1700,3500,1,
  ['17M',18000,18200,3],['15M',21000,21500,3],['12M',24800,25000,3],['10M',28000,29700,3]].forEach(x=>add(x[0],x[1],x[2],x[3],1,'ham'));
 add('CB',25000,28000,1,10,'ham');
 const NOAUTO=[0,1,2,4];
- 
+
 const S={freq:98800,vol:0,band:0,power:0,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,ssb:0,rssi:0,snr:0,stereo:0};
 const mem={};
 const modeOf=(i,ssb)=>i===0?0:(ssb?B[i].m:1);
@@ -163,31 +164,38 @@ let nErr='',nInfo='';const showNote=()=>{el.note.textContent=[nInfo,nErr].filter
 const note=m=>{nErr=m||'';showNote()};const inform=m=>{nInfo=m||'';showNote()};
 let pollT=null,lastKey='',tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
 const chars={};
- 
+
 /* ---- encoders ---- */
 const u8=v=>new Uint8Array([v&255]);
 const u16=v=>new Uint8Array([v&255,(v>>8)&255]);
 const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]);
- 
+
 /* ---- write path ---- */
 let q=Promise.resolve();
+const noRsp=k=>(k==='freq'||k==='volume')&&chars[k]&&chars[k].properties.writeWithoutResponse;
 function write(k,bytes){
   if(demoTimer){demoWrite(k,bytes);return Promise.resolve()}
   const c=chars[k];if(!c)return Promise.resolve();
-  q=q.then(()=>c.writeValueWithResponse?c.writeValueWithResponse(bytes):c.writeValue(bytes)).then(()=>note('')).catch(e=>note(k+' write failed: '+e.message));
+  q=q.then(()=>noRsp(k)?c.writeValueWithoutResponse(bytes):c.writeValueWithResponse?c.writeValueWithResponse(bytes):c.writeValue(bytes)).then(()=>note('')).catch(e=>note(k+' write failed: '+e.message));
   return q;
 }
+let tuneT=0,lockKey='',lockT=null;const rsT={};
+function lock(k){document.body.classList.add('wait');lockKey=k;clearTimeout(lockT);lockT=setTimeout(unlock,700)}
+function unlock(){clearTimeout(lockT);lockKey='';document.body.classList.remove('wait')}
+function resync(k){clearTimeout(rsT[k]);rsT[k]=setTimeout(()=>{if(demoTimer)push(k);else if(chars[k])chars[k].readValue().then(v=>apply(k,v)).catch(()=>{})},250)}
 const latest={},busy={};
 function sendLatest(k,bytes){ // only the newest value is sent while a write is in flight
   latest[k]=bytes;if(busy[k])return;busy[k]=true;
-  (async()=>{while(latest[k]){const b=latest[k];latest[k]=null;await write(k,b)}busy[k]=false})();
+  (async()=>{while(latest[k]){const b=latest[k];latest[k]=null;await write(k,b);if(noRsp(k))await new Promise(r=>setTimeout(r,30))}busy[k]=false;tuneT=Date.now();resync(k)})();
 }
 const sendFreq=v=>sendLatest('freq',u32(v));
 const sendVol=v=>sendLatest('volume',u8(v));
 const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
- 
+
 /* ---- incoming ---- */
 function apply(k,dv,quiet){
+  if(k===lockKey)unlock();
+  if((k==='freq'||k==='volume')&&!S.seek&&(busy[k]||dragging[k==='freq'?'tune':'vol']||Date.now()-tuneT<150))return;
   switch(k){
     case 'freq':S.freq=dv.getUint32(0,true);break;
     case 'volume':S.vol=clamp(dv.getUint8(0),0,100);break;
@@ -211,7 +219,7 @@ function queue(k,dv){
   pend[k]=dv;if(pt)return;
   pt=setTimeout(()=>{pt=null;Object.keys(pend).sort((a,b)=>(b==='band')-(a==='band')).forEach(k=>{apply(k,pend[k],true);delete pend[k]});render()},30);
 }
- 
+
 /* ---- render ---- */
 const fmtF=()=>S.band===0?(S.freq/1000).toFixed(2):S.freq.toLocaleString('en-US');
 function paintFreq(){el.freq.textContent=fmtF();el.tuneV.textContent=fmtF()+' '+el.unit.textContent}
@@ -237,11 +245,11 @@ function render(){
   el.sd.textContent=S.seek?'Stop':'Seek down';el.su.textContent=S.seek?'Stop':'Seek up';
   const key=[S.band,S.mode,S.step,S.ssb,tab].join();
   if(key!==lastKey){lastKey=key;
-  el.steps.replaceChildren(...STEPS[fm?'fm':'am'].map(v=>btn(v+' kHz',v===S.step,()=>{S.step=v;write('step',u16(v));render()})));
+  el.steps.replaceChildren(...STEPS[fm?'fm':'am'].map(v=>btn(v+' kHz',v===S.step,()=>{S.step=v;lock('step');write('step',u16(v));render()})));
   el.tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===tab));
   el.bands.replaceChildren(...B.map((b,i)=>[b,i]).filter(([b])=>b.g===tab).map(([b,i])=>
     btn(b.l,i===S.band,()=>setBand(i,true),false,i===0?'64-108 MHz':b.a+'-'+b.b)));
-  el.modes.replaceChildren(...MODES.map((m,i)=>btn(m,i===S.mode,()=>{S.mode=i;write('mode',u8(i));render()},
+  el.modes.replaceChildren(...MODES.map((m,i)=>btn(m,i===S.mode,()=>{S.mode=i;lock('mode');write('mode',u8(i));render()},
     i===0?!fm:(fm||(i>1&&!S.ssb)))));
   }
   if(!dragging.vol)el.vol.value=S.vol;
@@ -258,10 +266,10 @@ function setConn(s,label){
   el.link.textContent=s==='connected'?'Disconnect':'Connect';el.link.disabled=s==='connecting';
   el.demo.disabled=s==='connecting';el.ctl.disabled=s!=='connected';render();
 }
- 
+
 /* ---- actions ---- */
 function setBand(i,keep){
-  const old=S.band,m=Object.assign({freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)},mem[i]);latest.freq=null;
+  const old=S.band,m=Object.assign({freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)},mem[i]);latest.freq=null;tuneT=0;lock('band');
   let f=m.freq;
   if(keep&&(old===1||i===1)&&old!==0&&i!==0&&S.freq>=B[i].a&&S.freq<=B[i].b)f=S.freq;
   Object.assign(S,{band:i,freq:f,step:m.step,mode:m.mode,seek:0});
@@ -297,7 +305,7 @@ ff.onsubmit=e=>{
   if(!v){note('Type a frequency, e.g. 98.8 or 6000');return}
   ff.hidden=true;note('');tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true);
 };
- 
+
 /* ---- BLE connection ---- */
 async function open(){
   setConn('connecting');clearInterval(pollT);for(const k in chars)delete chars[k];
@@ -341,7 +349,7 @@ el.link.onclick=async()=>{
 };
 if(!navigator.bluetooth){el.link.disabled=true;note('Web Bluetooth is not available. Use Chrome or Edge on Android or desktop (not iOS). Demo still works.')}
 else if(!window.isSecureContext){el.link.disabled=true;note('Web Bluetooth needs HTTPS or localhost.')}
- 
+
 /* ---- demo device: behaves like the firmware spec (use it to sanity-check the contract) ---- */
 let D=null;
 const dvOf=(n,f)=>{const d=new DataView(new ArrayBuffer(n));f(d);return d};
@@ -391,4 +399,3 @@ if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.
 </script>
 </body>
 </html>
- 

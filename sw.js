@@ -1,4 +1,4 @@
-const VERSION = 'v5'; // bump on every release so clients refresh
+const VERSION = 'v6'; // bump on every release so clients refresh
 const CACHE = 'pocket-radio-' + VERSION;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
