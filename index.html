@@ -155,8 +155,9 @@ const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const $=id=>document.getElementById(id);
 const el=Object.fromEntries(['conn','link','demo','disp','freq','unit','bandLbl','modeLbl','needle','rssi','rssiBar','snr','stereo','rds','hint','ctl','tune','tuneV',
   'sd','dn','up','su','steps','tabs','bands','modes','vol','volV','mute','pwr','bw','agc','att','attV','sm','smV','auto','note'].map(k=>[k,$(k)]));
-const note=m=>{el.note.textContent=m||''};
-let tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
+let nErr='',nInfo='';const showNote=()=>{el.note.textContent=[nInfo,nErr].filter(Boolean).join(' | ')};
+const note=m=>{nErr=m||'';showNote()};const inform=m=>{nInfo=m||'';showNote()};
+let lastKey='',tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
 const chars={};
 
 /* ---- encoders ---- */
@@ -167,14 +168,18 @@ const u32=v=>new Uint8Array([v&255,(v>>8)&255,(v>>16)&255,(v>>>24)&255]);
 /* ---- write path ---- */
 let q=Promise.resolve();
 function write(k,bytes){
-  if(demoTimer){demoWrite(k,bytes);return}
-  const c=chars[k];if(!c)return;
+  if(demoTimer){demoWrite(k,bytes);return Promise.resolve()}
+  const c=chars[k];if(!c)return Promise.resolve();
   q=q.then(()=>c.writeValueWithResponse?c.writeValueWithResponse(bytes):c.writeValue(bytes)).then(()=>note('')).catch(e=>note(k+' write failed: '+e.message));
+  return q;
 }
-function throttle(fn,ms){let last=0,pend=null,t=null;return v=>{pend=v;const w=ms-(Date.now()-last);
-  if(w<=0){last=Date.now();fn(pend);pend=null}else if(!t){t=setTimeout(()=>{t=null;last=Date.now();if(pend!==null){fn(pend);pend=null}},w)}}}
-const sendFreq=throttle(v=>write('freq',u32(v)),120);
-const sendVol=throttle(v=>write('volume',u8(v)),100);
+const latest={},busy={};
+function sendLatest(k,bytes){ // only the newest value is sent while a write is in flight
+  latest[k]=bytes;if(busy[k])return;busy[k]=true;
+  (async()=>{while(latest[k]){const b=latest[k];latest[k]=null;await write(k,b)}busy[k]=false})();
+}
+const sendFreq=v=>sendLatest('freq',u32(v));
+const sendVol=v=>sendLatest('volume',u8(v));
 const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
 
 /* ---- incoming ---- */
@@ -226,12 +231,15 @@ function render(){
   else if(S.band===1&&nb!==1){el.hint.hidden=false;el.hint.textContent='In '+B[nb].l+', switch band';el.hint.onclick=()=>setBand(nb,true)}
   else el.hint.hidden=true;
   el.sd.textContent=S.seek?'Stop':'Seek down';el.su.textContent=S.seek?'Stop':'Seek up';
+  const key=[S.band,S.mode,S.step,S.ssb,tab].join();
+  if(key!==lastKey){lastKey=key;
   el.steps.replaceChildren(...STEPS[fm?'fm':'am'].map(v=>btn(v+' kHz',v===S.step,()=>{S.step=v;write('step',u16(v));render()})));
   el.tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===tab));
   el.bands.replaceChildren(...B.map((b,i)=>[b,i]).filter(([b])=>b.g===tab).map(([b,i])=>
     btn(b.l,i===S.band,()=>setBand(i,true),false,i===0?'64-108 MHz':b.a+'-'+b.b)));
   el.modes.replaceChildren(...MODES.map((m,i)=>btn(m,i===S.mode,()=>{S.mode=i;write('mode',u8(i));render()},
     i===0?!fm:(fm||(i>1&&!S.ssb)))));
+  }
   if(!dragging.vol)el.vol.value=S.vol;
   el.volV.textContent=S.vol;
   el.mute.setAttribute('aria-pressed',!!S.mute);el.mute.textContent=S.mute?'Unmute':'Mute';
@@ -249,7 +257,7 @@ function setConn(s,label){
 
 /* ---- actions ---- */
 function setBand(i,keep){
-  const old=S.band,m=mem[i]||{freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)};
+  const old=S.band,m=Object.assign({freq:defFreq(i),step:B[i].s,mode:modeOf(i,S.ssb)},mem[i]);latest.freq=null;
   let f=m.freq;
   if(keep&&(old===1||i===1)&&old!==0&&i!==0&&S.freq>=B[i].a&&S.freq<=B[i].b)f=S.freq;
   Object.assign(S,{band:i,freq:f,step:m.step,mode:m.mode,seek:0});
@@ -258,7 +266,7 @@ function setBand(i,keep){
 }
 function tuneTo(f,sw){
   if(sw&&(f<B[S.band].a||f>B[S.band].b)){
-    const nb=bandFor(f),m=mem[nb]||{step:B[nb].s,mode:modeOf(nb,S.ssb)};
+    const nb=bandFor(f),m=Object.assign({step:B[nb].s,mode:modeOf(nb,S.ssb)},mem[nb]);latest.freq=null;
     Object.assign(S,{band:nb,step:m.step,mode:m.mode,seek:0});write('band',u8(nb));
   }
   const x=B[S.band];S.freq=clamp(Math.round(f),x.a,x.b);render();sendFreq(S.freq);
@@ -266,7 +274,7 @@ function tuneTo(f,sw){
 const nudge=n=>tuneTo(S.freq+n*S.step,false);
 el.dn.onclick=()=>nudge(-1);el.up.onclick=()=>nudge(1);
 el.sd.onclick=()=>write('seek',u8(S.seek?0:-1));el.su.onclick=()=>write('seek',u8(S.seek?0:1));
-el.tune.oninput=()=>tuneTo(+el.tune.value,false);
+el.tune.oninput=()=>{S.freq=+el.tune.value;paintFreq();const x=B[S.band];el.needle.style.left=clamp((S.freq-x.a)/(x.b-x.a),0,1)*100+'%';sendFreq(S.freq)};
 for(const e of ['pointerdown','keydown'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=true});
 for(const e of ['pointerup','pointercancel','blur'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=false;render()});
 el.vol.oninput=()=>{S.vol=+el.vol.value;el.volV.textContent=S.vol;sendVol(S.vol)};
@@ -278,10 +286,16 @@ el.att.oninput=()=>{S.att=+el.att.value;el.attV.textContent=S.att;sendRx()};
 el.sm.oninput=()=>{S.sm=+el.sm.value;el.smV.textContent=S.sm;sendRx()};
 el.tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{tab=b.dataset.g;render()});
 el.freq.onclick=()=>{
-  const i=document.createElement('input');i.id='fin';i.inputMode='decimal';i.placeholder=S.band===0?'MHz':'kHz';
-  el.freq.replaceWith(i);i.focus();
-  const done=ok=>{const v=parseFloat(i.value);if(!i.isConnected)return;i.replaceWith(el.freq);
-    if(ok&&v)tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true)};
+  const w=document.createElement('span');w.style.cssText='display:flex;gap:6px';
+  const i=document.createElement('input');i.id='fin';i.type='text';i.inputMode='decimal';i.enterKeyHint='go';
+  i.placeholder=S.band===0?'MHz':'kHz';i.style.cssText='flex:1;min-width:0';
+  const g=document.createElement('button');g.textContent='Go';g.className='primary';
+  w.append(i,g);el.freq.replaceWith(w);i.focus();
+  const done=ok=>{
+    if(!w.isConnected)return;const v=parseFloat(i.value.replace(',','.'));w.replaceWith(el.freq);
+    if(ok&&v)tuneTo((v>=64&&v<=108)||v<30?v*1000:v,true);
+  };
+  g.onpointerdown=e=>e.preventDefault();g.onclick=()=>done(true);
   i.onkeydown=e=>{if(e.key==='Enter')done(true);if(e.key==='Escape')done(false)};i.onblur=()=>done(false);
 };
 
@@ -290,7 +304,9 @@ async function open(){
   setConn('connecting');
   try{
     const srv=await dev.gatt.connect(),svc=await srv.getPrimaryService(SVC),missing=[];
+    const found=(await svc.getCharacteristics()).map(c=>c.uuid);console.log('GATT characteristics',found);
     for(const k of Object.keys(CH)){
+      if(!found.includes(uuid(CH[k]))){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k);continue}
       try{
         const c=await svc.getCharacteristic(uuid(CH[k]));
         c.addEventListener('characteristicvaluechanged',e=>queue(k,e.target.value));
@@ -298,7 +314,7 @@ async function open(){
       }catch(e){if(REQUIRED.includes(k))throw new Error('firmware is missing required characteristic '+k);delete chars[k];missing.push(k)}
     }
     for(const k of Object.keys(chars))if(k!=='status'&&k!=='rds')apply(k,await chars[k].readValue());
-    setConn('connected');note(missing.length?'Firmware lacks: '+missing.join(', '):'');
+    setConn('connected');note('');inform(missing.length?'Firmware lacks: '+missing.join(', ')+' (found '+found.length+' of '+Object.keys(CH).length+' characteristics)':'');
   }catch(e){setConn('off');try{dev.gatt.disconnect()}catch(_){}throw e}
 }
 function onDrop(){
