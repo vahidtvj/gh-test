@@ -1,122 +1,78 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from "react";
+import { radio } from "./ble/controller";
+import { BandControls } from "./components/BandControls";
+import { buttonClass } from "./components/controlStyles";
+import { RadioDisplay } from "./components/RadioDisplay";
+import { ReceiverSettings } from "./components/ReceiverSettings";
+import { TuningControls } from "./components/TuningControls";
+import { useRadioStore } from "./stores/radio";
 
-function App() {
-  const [count, setCount] = useState(0)
+const initialNote = (): string => {
+  if (!navigator.bluetooth) {
+    return "Web Bluetooth is not available. Use Chrome or Edge on Android or desktop (not iOS). Demo still works.";
+  }
+  if (!window.isSecureContext) return "Web Bluetooth needs HTTPS or localhost.";
+  return "";
+};
+
+export default function App() {
+  const connection = useRadioStore((state) => state.connection);
+  const storedNote = useRadioStore((state) => state.note);
+  const [unavailableNote] = useState(initialNote);
+  const connected = connection === "connected" || connection === "demo";
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
+    <main className="mx-auto grid min-h-screen w-full max-w-md grid-cols-1 content-start gap-4 bg-[#d6d9cf] p-4 text-[#1d2421] lg:max-w-5xl lg:grid-cols-2 lg:items-start">
+      <header className="flex min-w-0 flex-wrap items-center gap-2 lg:col-span-2">
+        <h1 className="mr-auto text-lg font-semibold">Pocket Radio</h1>
+        <span
+          className={`rounded-full border px-2 py-1 text-xs ${connected ? "border-green-700 bg-green-200" : "border-stone-500"}`}
+          role="status"
+        >
+          {connection === "demo"
+            ? "Demo device"
+            : connection === "connected"
+              ? "Connected"
+              : connection === "connecting"
+                ? "Connecting..."
+                : "Disconnected"}
+        </span>
         <button
           type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+          className={`${buttonClass} ${connected ? "bg-[#1d2421] text-[#d6d9cf]" : ""}`}
+          disabled={connection === "connecting" || !!unavailableNote}
+          onClick={() =>
+            connected ? radio.disconnect() : void radio.connectBluetooth()
+          }
         >
-          Count is {count}
+          {connected ? "Disconnect" : "Connect"}
         </button>
-      </section>
+        <button
+          type="button"
+          className={buttonClass}
+          disabled={connection === "connecting"}
+          onClick={() =>
+            connection === "demo" ? radio.disconnect() : void radio.startDemo()
+          }
+        >
+          Demo
+        </button>
+      </header>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      <div className="flex min-w-0 flex-col gap-4">
+        <RadioDisplay />
+        <TuningControls />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4">
+        <BandControls />
+        <ReceiverSettings />
+      </div>
+      <p
+        className="min-h-5 text-sm break-words text-[#8a2a1a] lg:col-span-2"
+        role="status"
+      >
+        {[unavailableNote, storedNote].filter(Boolean).join(" | ")}
+      </p>
+    </main>
+  );
 }
-
-export default App
