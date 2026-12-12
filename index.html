@@ -61,7 +61,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px;margin:0}
 .grid small{font-size:.65rem;opacity:.7}
 details{border-top:1px solid var(--line);padding-top:10px}
 summary{cursor:pointer;font-weight:600}
-.fld{display:grid;grid-template-columns:96px 1fr 36px;gap:8px;align-items:center;margin-top:10px;font-size:.9rem}
+.fld{display:grid;grid-template-columns:96px 1fr 48px;gap:8px;align-items:center;margin-top:10px;font-size:.9rem}
 .fld label{flex-direction:row}
 .fld output{text-align:right}
 #fform{display:flex;gap:6px;margin-top:10px}#fform[hidden]{display:none}
@@ -119,6 +119,7 @@ footer label{flex-direction:row;align-items:center;gap:8px}
     <div class="fld"><label for="agc">Auto gain</label><input type="checkbox" id="agc"><span></span></div>
     <div class="fld"><label for="att">Attenuation</label><input type="range" id="att" min="0" max="37"><output id="attV"></output></div>
     <div class="fld"><label for="sm">Soft mute</label><input type="range" id="sm" min="0" max="32"><output id="smV"></output></div>
+    <div class="fld"><label for="bfo">BFO (SSB)</label><input type="range" id="bfo" min="-1000" max="1000" step="10" value="0"><output id="bfoV"></output></div>
   </details>
 </fieldset>
 
@@ -133,9 +134,10 @@ footer label{flex-direction:row;align-items:center;gap:8px}
 /* ---- GATT contract (kHz everywhere, volume 0-100) ---- */
 const uuid=n=>`7a4f${n.toString(16).padStart(4,'0')}-2ef3-4f35-9c2d-67f0eb13ab01`;
 const SVC=uuid(1);
-const CH={freq:2,volume:3,band:4,power:5,status:6,rds:7,mode:8,step:9,mute:10,seek:11,rx:12,caps:13};
+const CH={freq:2,volume:3,band:4,power:5,status:6,rds:7,mode:8,step:9,mute:10,seek:11,rx:12,caps:13,bfo:14};
 const REQUIRED=['freq','volume','band','power','status','rds']; // others optional: UI degrades if missing
 const BWS=['6','4','3','2','1','1.8','2.5'];
+const BWS_SSB=['1.2','2.2','3','4','0.5 CW','1 CW']; // rx_config byte 0 is read by mode
 const MODES=['FM','AM','LSB','USB'];
 const STEPS={fm:[50,100,200],am:[1,5,9,10]};
 
@@ -151,7 +153,7 @@ add('MW1',150,1800,1,9,'bc');add('MW2',495,1701,1,9,'bc');add('MW3',1700,3500,1,
 add('CB',25000,28000,1,10,'ham');
 const NOAUTO=[0,1,2,4];
 
-const S={freq:98800,vol:0,band:0,power:0,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,ssb:0,rssi:0,snr:0,stereo:0};
+const S={freq:98800,vol:0,band:0,power:0,mode:0,step:100,mute:0,seek:0,bw:1,agc:1,att:0,sm:8,bfo:0,ssb:0,rssi:0,snr:0,stereo:0};
 const mem={};
 const modeOf=(i,ssb)=>i===0?0:(ssb?B[i].m:1);
 const defFreq=i=>i===0?98800:B[i].a+Math.round((B[i].b-B[i].a)/2/B[i].s)*B[i].s;
@@ -159,10 +161,10 @@ const bandFor=f=>f>=64000?0:(B.findIndex((x,i)=>!NOAUTO.includes(i)&&f>=x.a&&f<=
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const $=id=>document.getElementById(id);
 const el=Object.fromEntries(['conn','link','demo','disp','freq','unit','bandLbl','modeLbl','needle','rssi','rssiBar','snr','stereo','rds','hint','ctl','tune','tuneV',
-  'sd','dn','up','su','steps','tabs','bands','modes','vol','volV','mute','pwr','bw','agc','att','attV','sm','smV','auto','note'].map(k=>[k,$(k)]));
+  'sd','dn','up','su','steps','tabs','bands','modes','vol','volV','mute','pwr','bw','agc','att','attV','sm','smV','bfo','bfoV','auto','note'].map(k=>[k,$(k)]));
 let nErr='',nInfo='';const showNote=()=>{el.note.textContent=[nInfo,nErr].filter(Boolean).join(' | ')};
 const note=m=>{nErr=m||'';showNote()};const inform=m=>{nInfo=m||'';showNote()};
-let pollT=null,lastKey='',tab='bc',dragging={tune:false,vol:false},out=null,dev=null,userDrop=false,demoTimer=null;
+let pollT=null,lastKey='',tab='bc',dragging={tune:false,vol:false,bfo:false},out=null,dev=null,userDrop=false,demoTimer=null;
 const chars={};
 
 /* ---- encoders ---- */
@@ -182,7 +184,8 @@ function write(k,bytes){
 let tuneT=0,lockKey='',lockT=null;const rsT={};
 function lock(k){document.body.classList.add('wait');lockKey=k;clearTimeout(lockT);lockT=setTimeout(unlock,700)}
 function unlock(){clearTimeout(lockT);lockKey='';document.body.classList.remove('wait')}
-function resync(k){clearTimeout(rsT[k]);rsT[k]=setTimeout(()=>{if(demoTimer)push(k);else if(chars[k])chars[k].readValue().then(v=>apply(k,v)).catch(()=>{})},250)}
+function resync(k){clearTimeout(rsT[k]);rsT[k]=setTimeout(()=>{if(demoTimer)push(k);else if(chars[k]){chars[k].readValue().then(v=>apply(k,v)).catch(()=>{});
+  if(k==='mode'&&chars.caps)chars.caps.readValue().then(v=>apply('caps',v)).catch(()=>{})}},250)}
 const latest={},busy={};
 function sendLatest(k,bytes){ // only the newest value is sent while a write is in flight
   latest[k]=bytes;if(busy[k])return;busy[k]=true;
@@ -191,10 +194,12 @@ function sendLatest(k,bytes){ // only the newest value is sent while a write is 
 const sendFreq=v=>sendLatest('freq',u32(v));
 const sendVol=v=>sendLatest('volume',u8(v));
 const sendRx=()=>write('rx',new Uint8Array([S.bw,S.agc,S.att,S.sm]));
+const sendBfo=v=>sendLatest('bfo',u16(v));
 
 /* ---- incoming ---- */
 function apply(k,dv,quiet){
   if(k===lockKey)unlock();
+  if(k==='bfo'&&(busy.bfo||dragging.bfo))return;
   if((k==='freq'||k==='volume')&&!S.seek&&(busy[k]||dragging[k==='freq'?'tune':'vol']||Date.now()-tuneT<150))return;
   switch(k){
     case 'freq':S.freq=dv.getUint32(0,true);break;
@@ -207,6 +212,7 @@ function apply(k,dv,quiet){
     case 'seek':S.seek=dv.getInt8(0);break;
     case 'rx':S.bw=dv.getUint8(0);S.agc=dv.getUint8(1);S.att=dv.getUint8(2);S.sm=dv.getUint8(3);break;
     case 'caps':S.ssb=dv.getUint8(0)&1;break;
+    case 'bfo':S.bfo=dv.getInt16(0,true);break;
     case 'status':S.rssi=dv.getUint8(0);S.snr=dv.getUint8(1);S.stereo=dv.getUint8(2);paintSignal();return;
     case 'rds':el.rds.textContent=new TextDecoder().decode(dv)||'-';return;
   }
@@ -243,6 +249,7 @@ function render(){
   else if(S.band===1&&nb!==1){el.hint.hidden=false;el.hint.textContent='In '+B[nb].l+', switch band';el.hint.onclick=()=>setBand(nb,true)}
   else el.hint.hidden=true;
   el.sd.textContent=S.seek?'Stop':'Seek down';el.su.textContent=S.seek?'Stop':'Seek up';
+  el.sd.disabled=el.su.disabled=S.mode>=2&&!S.seek;
   const key=[S.band,S.mode,S.step,S.ssb,tab].join();
   if(key!==lastKey){lastKey=key;
   el.steps.replaceChildren(...STEPS[fm?'fm':'am'].map(v=>btn(v+' kHz',v===S.step,()=>{S.step=v;lock('step');write('step',u16(v));render()})));
@@ -256,9 +263,11 @@ function render(){
   el.volV.textContent=S.vol;
   el.mute.setAttribute('aria-pressed',!!S.mute);el.mute.textContent=S.mute?'Unmute':'Mute';
   el.pwr.setAttribute('aria-pressed',!!S.power);el.pwr.textContent=S.power?'Power: on':'Power: off';
-  if(!el.bw.options.length)BWS.forEach((v,i)=>el.bw.add(new Option(v+' kHz',i)));
+  const ssbM=S.mode>=2;
+  if(el.bw.dataset.m!==String(ssbM)){el.bw.replaceChildren(...(ssbM?BWS_SSB:BWS).map((v,i)=>new Option(v.includes(' ')?v:v+' kHz',i)));el.bw.dataset.m=String(ssbM)}
   el.bw.value=S.bw;el.bw.disabled=fm;el.agc.checked=!!S.agc;el.att.value=S.att;el.att.disabled=!!S.agc;el.attV.textContent=S.att;
   el.sm.value=S.sm;el.smV.textContent=S.sm;
+  el.bfo.disabled=!ssbM||!chars.bfo;if(!dragging.bfo)el.bfo.value=S.bfo;el.bfoV.textContent=S.bfo;
   el.disp.classList.toggle('off',!S.power||el.conn.dataset.s!=='connected');
 }
 function setConn(s,label){
@@ -287,9 +296,10 @@ const nudge=n=>tuneTo(S.freq+n*S.step,false);
 el.dn.onclick=()=>nudge(-1);el.up.onclick=()=>nudge(1);
 el.sd.onclick=()=>write('seek',u8(S.seek?0:-1));el.su.onclick=()=>write('seek',u8(S.seek?0:1));
 el.tune.oninput=()=>{S.freq=+el.tune.value;paintFreq();const x=B[S.band];el.needle.style.left=clamp((S.freq-x.a)/(x.b-x.a),0,1)*100+'%';sendFreq(S.freq)};
-for(const e of ['pointerdown','keydown'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=true});
-for(const e of ['pointerup','pointercancel','blur'])for(const k of ['tune','vol'])el[k].addEventListener(e,()=>{dragging[k]=false;render()});
+for(const e of ['pointerdown','keydown'])for(const k of ['tune','vol','bfo'])el[k].addEventListener(e,()=>{dragging[k]=true});
+for(const e of ['pointerup','pointercancel','blur'])for(const k of ['tune','vol','bfo'])el[k].addEventListener(e,()=>{dragging[k]=false;render()});
 el.vol.oninput=()=>{S.vol=+el.vol.value;el.volV.textContent=S.vol;sendVol(S.vol)};
+el.bfo.oninput=()=>{S.bfo=+el.bfo.value;el.bfoV.textContent=S.bfo;sendBfo(S.bfo)};
 el.mute.onclick=()=>{S.mute^=1;write('mute',u8(S.mute));render()};
 el.pwr.onclick=()=>{S.power^=1;write('power',u8(S.power));render()};
 el.bw.onchange=()=>{S.bw=+el.bw.value;sendRx()};
