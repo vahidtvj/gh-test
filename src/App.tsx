@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { radio } from "./ble/controller";
 import { BandControls } from "./components/BandControls";
-import { buttonClass, primaryButtonClass } from './components/controlStyles'
+import { buttonClass, primaryButtonClass } from "./components/controlStyles";
 import { RadioDisplay } from "./components/RadioDisplay";
 import { ReceiverSettings } from "./components/ReceiverSettings";
+import { SavedChannels } from "./components/SavedChannels";
+import { SettingsPanel } from "./components/SettingsPanel";
 import { TuningControls } from "./components/TuningControls";
+import { useAppStore } from "./stores/app";
 import { useRadioStore } from "./stores/radio";
 
 const initialNote = (): string => {
@@ -19,7 +22,23 @@ export default function App() {
   const connection = useRadioStore((state) => state.connection);
   const storedNote = useRadioStore((state) => state.note);
   const [unavailableNote] = useState(initialNote);
+  const theme = useAppStore((state) => state.settings.theme);
   const connected = connection === "connected" || connection === "demo";
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const apply = () => {
+      root.classList.toggle(
+        "dark",
+        theme === "dark" || (theme === "system" && media.matches),
+      );
+    };
+    apply();
+    if (theme !== "system") return;
+    media.addEventListener("change", apply);
+    return () => media.removeEventListener("change", apply);
+  }, [theme]);
 
   return (
     <div className="min-h-screen bg-shell text-ink">
@@ -90,7 +109,9 @@ export default function App() {
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <BandControls />
+          <SavedChannels />
           <ReceiverSettings />
+          <SettingsPanel />
         </div>
         <p
           className="min-h-5 text-sm break-words text-[#8a2a1a] lg:col-span-2 dark:text-red-300"

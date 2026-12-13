@@ -7,6 +7,7 @@ import {
 } from "../bands";
 import type { Mode } from "../bands";
 import { useAppStore } from "../stores/app";
+import type { SavedChannel } from "../stores/app";
 import { useRadioStore } from "../stores/radio";
 import type { RadioPatch, RxConfig } from "../stores/radio";
 import {
@@ -114,9 +115,13 @@ export class RadioController {
       (frequency < BANDS[state.band].min || frequency > BANDS[state.band].max)
     ) {
       const nextBand = bandForFrequency(frequency);
-      const memory = this.memory[nextBand] ?? {
-        step: BANDS[nextBand].defaultStep,
-        mode: modeForBand(nextBand, state.caps === 1),
+      const remembered = this.memory[nextBand];
+      const memory = {
+        step:
+          useAppStore.getState().settings.defaultStepBehavior === "remember"
+            ? (remembered?.step ?? BANDS[nextBand].defaultStep)
+            : BANDS[nextBand].defaultStep,
+        mode: remembered?.mode ?? modeForBand(nextBand, state.caps === 1),
       };
       delete this.latest.freq;
       state.apply({
@@ -157,7 +162,15 @@ export class RadioController {
       step: BANDS[index].defaultStep,
       mode: modeForBand(index, state.caps === 1),
     };
-    const memory = { ...defaults, ...this.memory[index] };
+    const remembered = this.memory[index];
+    const memory = {
+      ...defaults,
+      ...remembered,
+      step:
+        useAppStore.getState().settings.defaultStepBehavior === "remember"
+          ? (remembered?.step ?? defaults.step)
+          : defaults.step,
+    };
     delete this.latest.freq;
     this.lastTuneWrite = 0;
     this.lock("band");
@@ -181,6 +194,32 @@ export class RadioController {
     });
     this.write("band", encodeU8(index));
     if (freq !== memory.freq) this.write("freq", encodeU32LE(freq));
+  }
+
+  tuneSaved(channel: SavedChannel): void {
+    const state = this.store.getState();
+    const band = BANDS[channel.band];
+    if (!band) return;
+    const memory = {
+      freq: clamp(Math.round(channel.freqKhz), band.min, band.max),
+      step: channel.step,
+      mode: channel.mode,
+    };
+    delete this.latest.freq;
+    this.lastTuneWrite = 0;
+    this.lock("band");
+    state.apply({
+      band: channel.band,
+      freq: memory.freq,
+      step: memory.step,
+      mode: memory.mode,
+      seek: 0,
+    });
+    this.memory[channel.band] = memory;
+    void this.write("band", encodeU8(channel.band));
+    void this.write("mode", encodeU8(channel.mode));
+    void this.write("step", encodeU16LE(channel.step));
+    this.sendLatest("freq", encodeU32LE(memory.freq));
   }
 
   setMode(mode: Mode): void {
