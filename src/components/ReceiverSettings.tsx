@@ -2,7 +2,10 @@ import { AM_BANDWIDTHS, SSB_BANDWIDTHS } from "../bands";
 import { radio } from "../ble/controller";
 import { useAppStore } from "../stores/app";
 import { useRadioStore } from "../stores/radio";
-import { focusClass, rangeClass } from "./controlStyles";
+import { focusClass, panelClass, rangeClass } from "./controlStyles";
+
+const rowClass =
+  "grid min-h-12 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm";
 
 export function ReceiverSettings() {
   const connection = useRadioStore((state) => state.connection);
@@ -20,47 +23,67 @@ export function ReceiverSettings() {
   const bandwidths = ssb ? SSB_BANDWIDTHS : AM_BANDWIDTHS;
 
   return (
-    <details className="border-t border-[#aeb3a6] pt-1">
-      <summary className="flex min-h-11 cursor-pointer items-center font-semibold">
+    <details className={`${panelClass} group p-0`}>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
+        <span
+          className="flex size-8 items-center justify-center rounded-lg bg-panel-soft text-muted"
+          aria-hidden="true"
+        >
+          <i className="fa-solid fa-sliders" />
+        </span>
         Receiver settings
+        <i
+          className="fa-solid fa-chevron-down ml-auto text-xs text-muted motion-safe:transition-transform group-open:rotate-180"
+          aria-hidden="true"
+        />
       </summary>
       <fieldset
         disabled={!connected}
-        className="flex flex-col gap-1 disabled:opacity-50"
+        className="flex flex-col gap-1 px-4 pb-4 disabled:opacity-50"
       >
-        <div className="grid min-h-11 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+        <div className={rowClass}>
           <label htmlFor="bw">Bandwidth</label>
-          <select
-            id="bw"
-            className={`min-h-11 min-w-0 bg-transparent ${focusClass}`}
-            disabled={fm}
-            value={rx.bandwidth}
-            onChange={(event) =>
-              radio.setRxConfig({ bandwidth: Number(event.target.value) })
-            }
-          >
-            {bandwidths.map((value, index) => (
-              <option key={value} value={index}>
-                {String(value).includes(" ") ? value : `${value} kHz`}
-              </option>
-            ))}
-          </select>
-          <span />
+          <div className="relative col-span-2">
+            <select
+              id="bw"
+              className={`min-h-11 w-full min-w-0 appearance-none rounded-lg border border-line bg-panel-soft px-3 pr-9 text-ink disabled:opacity-40 ${focusClass}`}
+              disabled={fm}
+              value={rx.bandwidth}
+              onChange={(event) =>
+                radio.setRxConfig({ bandwidth: Number(event.target.value) })
+              }
+            >
+              {bandwidths.map((value, index) => (
+                <option key={value} value={index}>
+                  {String(value).includes(" ") ? value : `${value} kHz`}
+                </option>
+              ))}
+            </select>
+            <i
+              className="fa-solid fa-chevron-down pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-xs text-muted"
+              aria-hidden="true"
+            />
+          </div>
         </div>
-        <div className="grid min-h-11 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+        <div className={rowClass}>
           <label htmlFor="agc">Auto gain</label>
-          <input
-            id="agc"
-            className={`h-11 w-6 accent-[#2a4fd6] ${focusClass}`}
-            type="checkbox"
-            checked={!!rx.agc}
-            onChange={(event) =>
-              radio.setRxConfig({ agc: event.target.checked ? 1 : 0 })
-            }
-          />
+          <label
+            className="flex min-h-11 w-11 items-center"
+            aria-label="Auto gain toggle"
+          >
+            <input
+              id="agc"
+              className={`size-5 accent-accent ${focusClass}`}
+              type="checkbox"
+              checked={!!rx.agc}
+              onChange={(event) =>
+                radio.setRxConfig({ agc: event.target.checked ? 1 : 0 })
+              }
+            />
+          </label>
           <span />
         </div>
-        <div className="grid min-h-11 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+        <div className={rowClass}>
           <label htmlFor="att">Attenuation</label>
           <input
             id="att"
@@ -76,7 +99,7 @@ export function ReceiverSettings() {
           />
           <output className="text-right tabular-nums">{rx.attenuation}</output>
         </div>
-        <div className="grid min-h-11 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+        <div className={rowClass}>
           <label htmlFor="sm">Soft mute</label>
           <input
             id="sm"
@@ -91,7 +114,7 @@ export function ReceiverSettings() {
           />
           <output className="text-right tabular-nums">{rx.softMute}</output>
         </div>
-        <div className="grid min-h-11 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm">
+        <div className={rowClass}>
           <label htmlFor="bfo">BFO (SSB)</label>
           <input
             id="bfo"

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { radio } from "./ble/controller";
 import { BandControls } from "./components/BandControls";
-import { buttonClass } from "./components/controlStyles";
+import { buttonClass, primaryButtonClass } from './components/controlStyles'
 import { RadioDisplay } from "./components/RadioDisplay";
 import { ReceiverSettings } from "./components/ReceiverSettings";
 import { TuningControls } from "./components/TuningControls";
@@ -22,57 +22,83 @@ export default function App() {
   const connected = connection === "connected" || connection === "demo";
 
   return (
-    <main className="mx-auto grid min-h-screen w-full max-w-md grid-cols-1 content-start gap-4 bg-[#d6d9cf] p-4 text-[#1d2421] lg:max-w-5xl lg:grid-cols-2 lg:items-start">
-      <header className="flex min-w-0 flex-wrap items-center gap-2 lg:col-span-2">
-        <h1 className="mr-auto text-lg font-semibold">Pocket Radio</h1>
-        <span
-          className={`rounded-full border px-2 py-1 text-xs ${connected ? "border-green-700 bg-green-200" : "border-stone-500"}`}
+    <div className="min-h-screen bg-shell text-ink">
+      <main className="mx-auto grid w-full max-w-md grid-cols-1 content-start gap-4 p-4 sm:p-6 lg:max-w-5xl lg:grid-cols-2 lg:items-start">
+        <header className="flex min-w-0 flex-wrap items-center gap-2 pb-1 lg:col-span-2">
+          <div className="mr-auto flex items-center gap-3">
+            <span
+              className="flex size-11 items-center justify-center rounded-xl bg-screen text-lg text-screen-ink shadow-sm"
+              aria-hidden="true"
+            >
+              <i className="fa-solid fa-radio" />
+            </span>
+            <div>
+              <h1 className="text-lg leading-tight font-bold tracking-tight">
+                Pocket Radio
+              </h1>
+              <p className="text-xs text-muted">Web Bluetooth receiver</p>
+            </div>
+          </div>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${connected ? "border-green-700/30 bg-green-100 text-green-900 dark:bg-green-950 dark:text-green-200" : "border-line bg-panel text-muted"}`}
+            role="status"
+          >
+            <span
+              className={`size-1.5 rounded-full ${connected ? "bg-green-600" : connection === "connecting" ? "bg-amber-500" : "bg-muted"}`}
+              aria-hidden="true"
+            />
+            {connection === "demo"
+              ? "Demo device"
+              : connection === "connected"
+                ? "Connected"
+                : connection === "connecting"
+                  ? "Connecting..."
+                  : "Disconnected"}
+          </span>
+          <button
+            type="button"
+            className={connected ? primaryButtonClass : buttonClass}
+            disabled={connection === "connecting" || !!unavailableNote}
+            onClick={() =>
+              connected ? radio.disconnect() : void radio.connectBluetooth()
+            }
+          >
+            <i
+              className={`fa-solid ${connected ? "fa-plug-circle-xmark" : "fa-plug"}`}
+              aria-hidden="true"
+            />
+            {connected ? "Disconnect" : "Connect"}
+          </button>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={connection === "connecting"}
+            onClick={() =>
+              connection === "demo"
+                ? radio.disconnect()
+                : void radio.startDemo()
+            }
+          >
+            <i className="fa-solid fa-flask" aria-hidden="true" />
+            Demo
+          </button>
+        </header>
+
+        <div className="flex min-w-0 flex-col gap-4">
+          <RadioDisplay />
+          <TuningControls />
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <BandControls />
+          <ReceiverSettings />
+        </div>
+        <p
+          className="min-h-5 text-sm break-words text-[#8a2a1a] lg:col-span-2 dark:text-red-300"
           role="status"
         >
-          {connection === "demo"
-            ? "Demo device"
-            : connection === "connected"
-              ? "Connected"
-              : connection === "connecting"
-                ? "Connecting..."
-                : "Disconnected"}
-        </span>
-        <button
-          type="button"
-          className={`${buttonClass} ${connected ? "bg-[#1d2421] text-[#d6d9cf]" : ""}`}
-          disabled={connection === "connecting" || !!unavailableNote}
-          onClick={() =>
-            connected ? radio.disconnect() : void radio.connectBluetooth()
-          }
-        >
-          {connected ? "Disconnect" : "Connect"}
-        </button>
-        <button
-          type="button"
-          className={buttonClass}
-          disabled={connection === "connecting"}
-          onClick={() =>
-            connection === "demo" ? radio.disconnect() : void radio.startDemo()
-          }
-        >
-          Demo
-        </button>
-      </header>
-
-      <div className="flex min-w-0 flex-col gap-4">
-        <RadioDisplay />
-        <TuningControls />
-      </div>
-      <div className="flex min-w-0 flex-col gap-4">
-        <BandControls />
-        <ReceiverSettings />
-      </div>
-      <p
-        className="min-h-5 text-sm break-words text-[#8a2a1a] lg:col-span-2"
-        role="status"
-      >
-        {[unavailableNote, storedNote].filter(Boolean).join(" | ")}
-      </p>
-    </main>
+          {[unavailableNote, storedNote].filter(Boolean).join(" | ")}
+        </p>
+      </main>
+    </div>
   );
 }
