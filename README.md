@@ -1,32 +1,26 @@
-# React + TypeScript + Vite
+# PocketWeb
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Pocket Radio as an installable, offline-first web app. Lives in the `PocketWeb/` folder of its monorepo; run all commands from that folder.
 
-Currently, two official plugins are available:
+## Develop
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+bun install
+bun run dev      # http://localhost:5173
+bun test
+bun run build    # outputs to dist/
+bun run preview  # serve the production build
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Requirements
+
+- **Web Bluetooth** requires a secure context: HTTPS or `localhost`. It does not work on plain HTTP or iOS Safari.
+- The PWA installs and works fully offline once loaded; the radio connection itself obviously needs the hardware within Bluetooth range.
+
+## Deploy
+
+Serve `dist/` over HTTPS. The build is a static site; `base: './'` in `vite.config.ts` keeps it working from a subpath, which is handy inside a monorepo deploy. Any static host works (nginx, Caddy, GitHub Pages, Netlify, Cloudflare Pages) as long as the HTTPS requirement above is met and `sw.js` is served with a non-stale `Cache-Control`.
+
+## Hardware
+
+See `port/` for the original single-file reference implementation and the BLE contract. Pair with a `POCKETRADIO*-named device; a Demo button works without hardware.
