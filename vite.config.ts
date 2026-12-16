@@ -4,8 +4,8 @@ import { defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
-  // Relative base so the app works when served from a subpath inside a monorepo deploy.
-  base: "./",
+  // GitHub Pages project site at vahidtvj.github.io/gh-test/ -> base /gh-test/
+  base: "/gh-test/",
   plugins: [
     react(),
     tailwindcss(),
