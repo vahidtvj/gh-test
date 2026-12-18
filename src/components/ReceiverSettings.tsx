@@ -2,7 +2,7 @@ import { AM_BANDWIDTHS, SSB_BANDWIDTHS } from "../bands";
 import { radio } from "../ble/controller";
 import { useAppStore } from "../stores/app";
 import { useRadioStore } from "../stores/radio";
-import { focusClass, panelClass, rangeClass } from "./controlStyles";
+import { focusClass, rangeClass, sectionLabelClass } from "./controlStyles";
 
 const rowClass =
   "grid min-h-12 grid-cols-[6rem_minmax(0,1fr)_3rem] items-center gap-2 text-sm";
@@ -23,23 +23,14 @@ export function ReceiverSettings() {
   const bandwidths = ssb ? SSB_BANDWIDTHS : AM_BANDWIDTHS;
 
   return (
-    <details className={`${panelClass} group p-0`}>
-      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 font-semibold [&::-webkit-details-marker]:hidden">
-        <span
-          className="flex size-8 items-center justify-center rounded-lg bg-panel-soft text-muted"
-          aria-hidden="true"
-        >
-          <i className="fa-solid fa-sliders" />
-        </span>
+    <section aria-labelledby="receiver-heading" className="flex flex-col gap-3">
+      <h2 id="receiver-heading" className={sectionLabelClass + " mb-0"}>
+        <i className="fa-solid fa-sliders" aria-hidden="true" />
         Receiver settings
-        <i
-          className="fa-solid fa-chevron-down ml-auto text-xs text-muted motion-safe:transition-transform group-open:rotate-180"
-          aria-hidden="true"
-        />
-      </summary>
+      </h2>
       <fieldset
         disabled={!connected}
-        className="flex flex-col gap-1 px-4 pb-4 disabled:opacity-50"
+        className="flex flex-col gap-1 disabled:opacity-50"
       >
         <div className={rowClass}>
           <label htmlFor="bw">Bandwidth</label>
@@ -135,6 +126,6 @@ export function ReceiverSettings() {
           <output className="text-right tabular-nums">{bfo}</output>
         </div>
       </fieldset>
-    </details>
+    </section>
   );
 }

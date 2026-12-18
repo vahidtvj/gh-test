@@ -3,9 +3,7 @@ import { radio } from "./ble/controller";
 import { BandControls } from "./components/BandControls";
 import { buttonClass, primaryButtonClass } from "./components/controlStyles";
 import { RadioDisplay } from "./components/RadioDisplay";
-import { ReceiverSettings } from "./components/ReceiverSettings";
-import { SavedChannels } from "./components/SavedChannels";
-import { SettingsPanel } from "./components/SettingsPanel";
+import { SidePanel } from "./components/SidePanel";
 import { TuningControls } from "./components/TuningControls";
 import { useAppStore } from "./stores/app";
 import { useRadioStore } from "./stores/radio";
@@ -106,12 +104,10 @@ export default function App() {
         <div className="flex min-w-0 flex-col gap-4">
           <RadioDisplay />
           <TuningControls />
+          <BandControls />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
-          <BandControls />
-          <SavedChannels />
-          <ReceiverSettings />
-          <SettingsPanel />
+          <SidePanel />
         </div>
         <p
           className="min-h-5 text-sm break-words text-[#8a2a1a] lg:col-span-2 dark:text-red-300"
