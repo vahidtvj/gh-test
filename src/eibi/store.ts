@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { parseScheduleCsv, type EibiEntry } from "./parse";
+import { channelMatchesEntry, parseScheduleCsv, type EibiEntry } from "./parse";
 
 export const SCHEDULE_URL = "https://www.eibispace.de/dx/sked-b26.csv";
 const FALLBACK_URL = "http://www.eibispace.de/dx/sked-b26.csv";
@@ -162,15 +162,8 @@ export const useEibiBootstrap = () => {
   }, [text, seedFromBundle]);
 };
 
-/** Tolerance (kHz) when matching a saved channel frequency against EiBi entries. */
-export const matchTolerance = (freqKhz: number) => (freqKhz >= 30000 ? 100 : 2);
-
 export const findEibiMatches = (
   entries: readonly EibiEntry[],
-  freqKhz: number,
-): EibiEntry[] => {
-  const tolerance = matchTolerance(freqKhz);
-  return entries.filter(
-    (entry) => Math.abs(entry.freqKhz - freqKhz) <= tolerance,
-  );
-};
+  channel: { freqKhz: number; name: string },
+): EibiEntry[] =>
+  entries.filter((entry) => channelMatchesEntry(channel, entry));

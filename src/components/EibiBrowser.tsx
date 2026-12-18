@@ -2,21 +2,25 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { BANDS, bandForFrequency } from "../bands";
 import { radio } from "../ble/controller";
 import {
+  channelMatchesEntry,
+  eibiActivityAt,
   eibiHaystack,
   formatEibiFrequency,
   formatEibiTime,
+  formatEibiTimeLocal,
   type EibiEntry,
 } from "../eibi/parse";
 import {
   EIBI_SEARCH_EVENT,
-  matchTolerance,
   useEibiBootstrap,
   useEibiEntries,
   useEibiStore,
 } from "../eibi/store";
+import { languageName } from "../eibi/languages";
 import { useAppStore } from "../stores/app";
 import { useRadioStore } from "../stores/radio";
-import { buttonClass, focusClass } from "./controlStyles";
+import { useNow } from "../useNow";
+import { buttonClass, focusClass, pressedClass } from "./controlStyles";
 
 const MAX_RESULTS = 150;
 
@@ -42,7 +46,11 @@ export function EibiBrowser() {
 
   const [query, setQuery] = useState("");
   const [matchOnly, setMatchOnly] = useState(false);
+  const [onAirOnly, setOnAirOnly] = useState(false);
+  const [lang, setLang] = useState("");
+  const [sort, setSort] = useState<"freq" | "start" | "station">("freq");
   const [message, setMessage] = useState("");
+  const now = useNow(30_000);
   const connected = connection === "connected" || connection === "demo";
 
   useEffect(() => {
@@ -63,43 +71,65 @@ export function EibiBrowser() {
   const haystacks = useMemo(() => entries.map(eibiHaystack), [entries]);
 
   const matchesSaved = useCallback(
-    (freqKhz: number) =>
-      channels.some(
-        (channel) =>
-          Math.abs(channel.freqKhz - freqKhz) <= matchTolerance(freqKhz),
-      ),
+    (entry: EibiEntry) =>
+      channels.some((channel) => channelMatchesEntry(channel, entry)),
     [channels],
   );
 
   const savedMatchCount = useMemo(
     () =>
       channels.filter((channel) =>
-        entries.some(
-          (entry) =>
-            Math.abs(entry.freqKhz - channel.freqKhz) <=
-            matchTolerance(channel.freqKhz),
-        ),
+        entries.some((entry) => channelMatchesEntry(channel, entry)),
       ).length,
     [channels, entries],
   );
 
+  const languageOptions = useMemo(() => {
+    const codes = new Set<string>();
+    for (const entry of entries) if (entry.lang) codes.add(entry.lang);
+    return [...codes].sort((a, b) => {
+      const na = languageName(a) ?? a;
+      const nb = languageName(b) ?? b;
+      return na.localeCompare(nb);
+    });
+  }, [entries]);
+
   const { results, total } = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const found: EibiEntry[] = [];
-    let count = 0;
+    const filtered: EibiEntry[] = [];
     for (let i = 0; i < entries.length; i++) {
       const entry = entries[i];
-      if (matchOnly && !matchesSaved(entry.freqKhz)) continue;
+      if (matchOnly && !matchesSaved(entry)) continue;
+      if (onAirOnly && eibiActivityAt(entry, now) !== "on-air") continue;
+      if (lang && entry.lang !== lang) continue;
       if (
         tokens.length &&
         !tokens.every((token) => haystacks[i].includes(token))
       )
         continue;
-      count += 1;
-      if (found.length < MAX_RESULTS) found.push(entry);
+      filtered.push(entry);
     }
-    return { results: found, total: count };
-  }, [entries, haystacks, query, matchOnly, matchesSaved]);
+    if (sort === "start") {
+      filtered.sort(
+        (a, b) => a.start.localeCompare(b.start) || a.freqKhz - b.freqKhz,
+      );
+    } else if (sort === "station") {
+      filtered.sort(
+        (a, b) => a.station.localeCompare(b.station) || a.freqKhz - b.freqKhz,
+      );
+    }
+    return { results: filtered.slice(0, MAX_RESULTS), total: filtered.length };
+  }, [
+    entries,
+    haystacks,
+    query,
+    matchOnly,
+    onAirOnly,
+    lang,
+    sort,
+    matchesSaved,
+    now,
+  ]);
 
   const channelFor = useCallback((entry: EibiEntry) => {
     const freqKhz = Math.round(entry.freqKhz);
@@ -191,7 +221,7 @@ export function EibiBrowser() {
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
-          className={`${buttonClass} min-h-9 px-3 py-1 text-xs ${matchOnly ? "border-ink bg-ink text-panel" : ""}`}
+          className={`${buttonClass} min-h-9 px-3 py-1 text-xs ${pressedClass}`}
           aria-pressed={matchOnly}
           disabled={channels.length === 0}
           title={
@@ -207,6 +237,51 @@ export function EibiBrowser() {
           />
           Compare ({savedMatchCount}/{channels.length})
         </button>
+        <button
+          type="button"
+          className={`${buttonClass} min-h-9 px-3 py-1 text-xs ${pressedClass}`}
+          aria-pressed={onAirOnly}
+          title="Show only entries transmitting right now (UTC, based on the schedule's days and times)"
+          onClick={() => setOnAirOnly((value) => !value)}
+        >
+          <i className="fa-solid fa-tower-broadcast" aria-hidden="true" />
+          On air now
+        </button>
+        <label className="flex items-center gap-1 text-xs text-muted">
+          <span className="sr-only">Filter by language</span>
+          <i className="fa-solid fa-language" aria-hidden="true" />
+          <select
+            className="h-9 max-w-44 rounded-lg border border-line bg-panel-soft px-2 text-xs text-ink"
+            value={lang}
+            onChange={(event) => setLang(event.target.value)}
+            aria-label="Filter by language"
+            title="Filter by broadcast language"
+          >
+            <option value="">All languages</option>
+            {languageOptions.map((code) => (
+              <option key={code} value={code}>
+                {code}
+                {languageName(code) ? ` — ${languageName(code)}` : ""}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1 text-xs text-muted">
+          <span className="sr-only">Sort entries</span>
+          <i className="fa-solid fa-arrow-down-short-wide" aria-hidden="true" />
+          <select
+            className="h-9 rounded-lg border border-line bg-panel-soft px-2 text-xs text-ink"
+            value={sort}
+            onChange={(event) =>
+              setSort(event.target.value as "freq" | "start" | "station")
+            }
+            aria-label="Sort schedule entries"
+          >
+            <option value="freq">Sort: frequency</option>
+            <option value="start">Sort: start time</option>
+            <option value="station">Sort: station A–Z</option>
+          </select>
+        </label>
         <span className="text-xs text-muted">
           Click a row to tune, + to save it
         </span>
@@ -240,8 +315,9 @@ export function EibiBrowser() {
           <ul className="divide-y divide-line">
             {results.map((entry) => {
               const freqKhz = Math.round(entry.freqKhz);
-              const saved = matchesSaved(entry.freqKhz);
+              const saved = matchesSaved(entry);
               const tunable = isTunable(freqKhz);
+              const activity = eibiActivityAt(entry, now);
               return (
                 <li key={entry.id} className="flex items-start gap-3 py-2">
                   <button
@@ -263,6 +339,20 @@ export function EibiBrowser() {
                         {entry.modeHint ||
                           (entry.freqKhz >= 64000 ? "FM" : "AM")}
                       </span>
+                      {activity === "on-air" && (
+                        <span className="mt-1 inline-flex items-center gap-1 rounded-md bg-green-100 px-1.5 py-0.5 text-[0.6rem] font-semibold text-green-800 uppercase dark:bg-green-950 dark:text-green-300">
+                          <span
+                            className="inline-block size-1.5 rounded-full bg-green-500"
+                            aria-hidden="true"
+                          />
+                          On air
+                        </span>
+                      )}
+                      {activity === "off-air" && entry.persistence === 8 && (
+                        <span className="mt-1 inline-flex items-center rounded-md bg-panel-soft px-1.5 py-0.5 text-[0.6rem] font-medium text-muted uppercase">
+                          Inactive
+                        </span>
+                      )}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
@@ -283,8 +373,12 @@ export function EibiBrowser() {
                         )}
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted">
-                        <span className="tabular-nums">
-                          {formatEibiTime(entry)} UTC
+                        <span
+                          className="tabular-nums"
+                          title="Times shown in UTC, with local time in parentheses"
+                        >
+                          {formatEibiTime(entry)} UTC (
+                          {formatEibiTimeLocal(entry)} local)
                         </span>
                         {entry.days && (
                           <span className={pillClass}>{entry.days}</span>
@@ -293,7 +387,16 @@ export function EibiBrowser() {
                           <span className={pillClass}>{entry.itu}</span>
                         )}
                         {entry.lang && (
-                          <span className={pillClass}>{entry.lang}</span>
+                          <span
+                            className={pillClass}
+                            title={
+                              languageName(entry.lang)
+                                ? `${entry.lang} — ${languageName(entry.lang)}`
+                                : entry.lang
+                            }
+                          >
+                            {entry.lang}
+                          </span>
                         )}
                         {entry.target && (
                           <span className={pillClass}>{entry.target}</span>

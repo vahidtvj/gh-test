@@ -1,28 +1,28 @@
-import { useEffect, useState } from 'react'
-import { EIBI_SEARCH_EVENT } from '../eibi/store'
-import { EibiBrowser } from './EibiBrowser'
-import { ReceiverSettings } from './ReceiverSettings'
-import { SavedChannels } from './SavedChannels'
-import { SettingsPanel } from './SettingsPanel'
-import { focusClass } from './controlStyles'
+import { useEffect, useState } from "react";
+import { EIBI_SEARCH_EVENT } from "../eibi/store";
+import { EibiBrowser } from "./EibiBrowser";
+import { ReceiverSettings } from "./ReceiverSettings";
+import { SavedChannels } from "./SavedChannels";
+import { SettingsPanel } from "./SettingsPanel";
+import { focusClass } from "./controlStyles";
 
-type TabId = 'channels' | 'eibi' | 'receiver' | 'settings'
+type TabId = "channels" | "eibi" | "receiver" | "settings";
 
 const tabs: { id: TabId; label: string; icon: string }[] = [
-  { id: 'channels', label: 'Channels', icon: 'fa-bookmark' },
-  { id: 'eibi', label: 'EiBi', icon: 'fa-tower-broadcast' },
-  { id: 'receiver', label: 'Receiver', icon: 'fa-sliders' },
-  { id: 'settings', label: 'Settings', icon: 'fa-gear' },
-]
+  { id: "channels", label: "Channels", icon: "fa-bookmark" },
+  { id: "eibi", label: "EiBi", icon: "fa-tower-broadcast" },
+  { id: "receiver", label: "Receiver", icon: "fa-sliders" },
+  { id: "settings", label: "Settings", icon: "fa-gear" },
+];
 
 export function SidePanel() {
-  const [tab, setTab] = useState<TabId>('channels')
+  const [tab, setTab] = useState<TabId>("channels");
 
   useEffect(() => {
-    const onSearch = () => setTab('eibi')
-    window.addEventListener(EIBI_SEARCH_EVENT, onSearch)
-    return () => window.removeEventListener(EIBI_SEARCH_EVENT, onSearch)
-  }, [])
+    const onSearch = () => setTab("eibi");
+    window.addEventListener(EIBI_SEARCH_EVENT, onSearch);
+    return () => window.removeEventListener(EIBI_SEARCH_EVENT, onSearch);
+  }, []);
 
   return (
     <section className="rounded-2xl border border-line bg-panel shadow-sm">
@@ -41,8 +41,8 @@ export function SidePanel() {
             aria-controls={`panel-${item.id}`}
             className={`inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl px-3 text-sm font-medium whitespace-nowrap motion-safe:transition-colors ${focusClass} ${
               tab === item.id
-                ? 'bg-ink text-panel'
-                : 'text-muted hover:bg-panel-soft hover:text-ink'
+                ? "bg-ink text-panel"
+                : "text-muted hover:bg-panel-soft hover:text-ink"
             }`}
             onClick={() => setTab(item.id)}
           >
@@ -52,17 +52,21 @@ export function SidePanel() {
         ))}
       </div>
 
-      <div
-        className="p-4"
-        role="tabpanel"
-        id={`panel-${tab}`}
-        aria-labelledby={`tab-${tab}`}
-      >
-        {tab === 'channels' && <SavedChannels />}
-        {tab === 'eibi' && <EibiBrowser />}
-        {tab === 'receiver' && <ReceiverSettings />}
-        {tab === 'settings' && <SettingsPanel />}
-      </div>
+      {(["channels", "eibi", "receiver", "settings"] as const).map((id) => (
+        <div
+          key={id}
+          className="p-4"
+          role="tabpanel"
+          id={`panel-${id}`}
+          aria-labelledby={`tab-${id}`}
+          hidden={tab !== id}
+        >
+          {id === "channels" && <SavedChannels />}
+          {id === "eibi" && <EibiBrowser />}
+          {id === "receiver" && <ReceiverSettings />}
+          {id === "settings" && <SettingsPanel />}
+        </div>
+      ))}
     </section>
-  )
+  );
 }

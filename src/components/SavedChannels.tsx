@@ -9,8 +9,11 @@ import {
 } from "../channels";
 import { radio } from "../ble/controller";
 import { eibiSearch, findEibiMatches, useEibiEntries } from "../eibi/store";
+import { isEibiActiveAt } from "../eibi/parse";
+import { languageName } from "../eibi/languages";
 import { useAppStore } from "../stores/app";
 import { useRadioStore } from "../stores/radio";
+import { useNow } from "../useNow";
 import {
   buttonClass,
   primaryButtonClass,
@@ -27,6 +30,7 @@ export function SavedChannels() {
   const step = useRadioStore((state) => state.step);
   const rds = useRadioStore((state) => state.rds);
   const eibiEntries = useEibiEntries();
+  const now = useNow(30_000);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftName, setDraftName] = useState("");
   const [status, setStatus] = useState("");
@@ -34,19 +38,29 @@ export function SavedChannels() {
   const connected = connection === "connected" || connection === "demo";
 
   const eibiMatches = useMemo(() => {
-    const map = new Map<string, string[]>();
+    const map = new Map<
+      string,
+      { stations: string[]; languages: string[]; onAir: boolean }
+    >();
     for (const channel of channels) {
-      const stations = [
+      const matches = findEibiMatches(eibiEntries, channel);
+      const stations = [...new Set(matches.map((entry) => entry.station))];
+      const languages = [
         ...new Set(
-          findEibiMatches(eibiEntries, channel.freqKhz).map(
-            (entry) => entry.station,
+          matches.map(
+            (entry) => languageName(entry.lang) ?? (entry.lang || null),
           ),
         ),
-      ];
-      map.set(channel.id, stations.slice(0, 3));
+      ].filter((name): name is string => Boolean(name));
+      const onAir = matches.some((entry) => isEibiActiveAt(entry, now));
+      map.set(channel.id, {
+        stations: stations.slice(0, 3),
+        languages: languages.slice(0, 3),
+        onAir,
+      });
     }
     return map;
-  }, [channels, eibiEntries]);
+  }, [channels, eibiEntries, now]);
 
   const saveCurrent = () => {
     const name = suggestChannelName(rds, freq);
@@ -181,7 +195,12 @@ export function SavedChannels() {
       ) : (
         <ul className="divide-y divide-line">
           {channels.map((channel) => {
-            const matches = eibiMatches.get(channel.id) ?? [];
+            const match = eibiMatches.get(channel.id) ?? {
+              stations: [],
+              languages: [],
+              onAir: false,
+            };
+            const matches = match.stations;
             return (
               <li key={channel.id} className="flex items-center gap-2 py-2">
                 {editingId === channel.id ? (
@@ -214,12 +233,28 @@ export function SavedChannels() {
                       · {channel.step} kHz
                     </span>
                     {matches.length > 0 && (
-                      <span className="mt-0.5 block truncate text-xs text-muted">
+                      <span className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-muted">
                         <i
-                          className="fa-solid fa-tower-broadcast mr-1"
+                          className="fa-solid fa-tower-broadcast"
                           aria-hidden="true"
                         />
-                        EiBi: {matches.join(", ")}
+                        <span
+                          className="truncate"
+                          title={match.languages.join(", ")}
+                        >
+                          EiBi: {matches.join(", ")}
+                          {match.languages.length > 0 &&
+                            ` · ${match.languages.join(", ")}`}
+                        </span>
+                        {match.onAir && (
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-green-100 px-1.5 py-0.5 text-[0.6rem] font-semibold text-green-800 uppercase dark:bg-green-950 dark:text-green-300">
+                            <span
+                              className="inline-block size-1.5 rounded-full bg-green-500"
+                              aria-hidden="true"
+                            />
+                            On air
+                          </span>
+                        )}
                       </span>
                     )}
                   </button>
