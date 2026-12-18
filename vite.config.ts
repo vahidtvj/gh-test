@@ -73,6 +73,9 @@ export default defineConfig({
       workbox: {
         navigateFallback: "index.html",
         cleanupOutdatedCaches: true,
+        // Default is js/css/html only, which left the Font Awesome woff2
+        // un-cached — icons broke offline.
+        globPatterns: ["**/*.{js,css,html,woff,woff2,ttf,png,svg,ico}"],
       },
     }),
   ],
